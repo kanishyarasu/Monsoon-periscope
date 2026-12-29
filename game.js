@@ -71,7 +71,7 @@
       if (AudioContextClass) audioCtx = new AudioContextClass();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().catch(() => { });
     }
   }
 
@@ -138,6 +138,10 @@
         { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
       ],
       whirlpools: [],
+      prisms: [
+        { x: 390, y: 235, dir: 0 },
+        { x: 755, y: 500, dir: 3 }
+      ],
       buoys: [
         { x: 255, y: 260 },
         { x: 495, y: 515 },
@@ -174,6 +178,11 @@
       ],
       whirlpools: [
         { x: 690, y: 245, r: 82, pull: 90 }
+      ],
+      prisms: [
+        { x: 395, y: 470, dir: 0 },
+        { x: 660, y: 315, dir: 1 },
+        { x: 920, y: 215, dir: 0 }
       ],
       buoys: [
         { x: 205, y: 500 },
@@ -218,6 +227,11 @@
         { x: 520, y: 575, r: 90, pull: 125 },
         { x: 875, y: 225, r: 86, pull: 120 }
       ],
+      prisms: [
+        { x: 335, y: 325, dir: 0 },
+        { x: 585, y: 465, dir: 3 },
+        { x: 830, y: 345, dir: 0 }
+      ],
       buoys: [
         { x: 165, y: 205 },
         { x: 175, y: 595 },
@@ -238,7 +252,7 @@
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
     if (!Number.isNaN(saved) && saved >= 0 && saved <= 2) unlockedLevel = saved;
-  } catch (_) {}
+  } catch (_) { }
 
   let selectedLevel = 0;
   let currentLevelIndex = 0;
@@ -254,6 +268,7 @@
   let player = null;
   let buoys = [];
   let mines = [];
+  let prisms = [];
   let rain = [];
   let particles = [];
   let sonarWaves = [];
@@ -323,7 +338,11 @@
       invuln: 0,
       aimAngle: 0,
       pingCooldown: 0,
-      facing: 1
+      facing: 1,
+      tilt: 0,
+      propPhase: 0,
+      periscopeExtended: false,
+      periscopeHeight: 0
     };
 
     buoys = level.buoys.map((b, i) => ({
@@ -345,6 +364,14 @@
       ay: m.ay,
       speed: m.speed,
       phase: m.phase
+    }));
+
+    prisms = (level.prisms || []).map((p) => ({
+      x: p.x,
+      y: p.y,
+      dir: p.dir,
+      angle: p.dir * (Math.PI / 2),
+      targetAngle: p.dir * (Math.PI / 2)
     }));
 
     initRain(level);
@@ -398,7 +425,7 @@
         unlockedLevel = currentLevelIndex + 1;
         try {
           localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
-        } catch (_) {}
+        } catch (_) { }
         syncLevelCards();
       }
       const timeBonus = Math.round(timeLeft * 10);
@@ -468,13 +495,35 @@
     if (mode !== 'playing' || !player || player.pingCooldown > 0) return;
     player.pingCooldown = 0.65;
     sfxPing();
+    const pingRange = player.periscopeExtended ? 325 : 255;
     sonarWaves.push({
       x: player.x,
       y: player.y,
       r: 16,
-      maxR: 255,
+      maxR: pingRange,
       alpha: 0.95
     });
+  }
+
+  function rotatePrism(prism) {
+    prism.dir = (prism.dir + 1) % 4;
+    prism.targetAngle += Math.PI / 2;
+    playTone(440, 0.12, 'triangle', 0.06, 660);
+    spawnParticles(prism.x, prism.y, '#5eead4', 8, 70);
+  }
+
+  function rotateNearestPrism() {
+    if (mode !== 'playing' || !player || prisms.length === 0) return;
+    let best = null;
+    let bestDist = 240;
+    for (const p of prisms) {
+      const d = Math.hypot(p.x - player.x, p.y - player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    if (best) rotatePrism(best);
   }
 
   function damagePlayer(amount, pushX = 0, pushY = 0) {
@@ -544,6 +593,11 @@
     if (player.invuln > 0) player.invuln -= dt;
     if (player.pingCooldown > 0) player.pingCooldown -= dt;
 
+    // Periscope extension (Shift or E)
+    player.periscopeExtended = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
+    const targetPeriscopeH = player.periscopeExtended ? 1 : 0;
+    player.periscopeHeight += (targetPeriscopeH - player.periscopeHeight) * Math.min(1, dt * 10);
+
     // Movement input
     let ix = 0;
     let iy = 0;
@@ -556,7 +610,7 @@
       const len = Math.hypot(ix, iy);
       ix /= len;
       iy /= len;
-      const accel = 760;
+      const accel = player.periscopeExtended ? 560 : 760;
       player.vx += ix * accel * dt;
       player.vy += iy * accel * dt;
       if (Math.abs(ix) > 0.1) player.facing = ix > 0 ? 1 : -1;
@@ -574,6 +628,12 @@
         });
       }
     }
+
+    // Smooth directional tilt & propeller animation
+    const targetTilt = Math.max(-0.28, Math.min(0.28, (player.vy / 260) * 0.25)) * player.facing;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
+    const speedMag = Math.hypot(player.vx, player.vy);
+    player.propPhase += (4 + speedMag * 0.08) * dt;
 
     // Monsoon current
     player.vx += level.currentX * dt * 1.4;
@@ -619,6 +679,47 @@
           player.vy += res.ny * 40;
         }
       }
+    }
+
+    // Terrace Sluice Prism Stalks & Light Beams
+    for (const p of prisms) {
+      // Light beam illuminating safe pathway
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
+      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
+      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 290, -0.22, 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Prism stalk base & rotating crystal head
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#5eead4';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-6, -9);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Mines
@@ -682,6 +783,11 @@
         finishLevel(true);
         return;
       }
+    }
+
+    // Smooth 90-degree prism stalk rotation
+    for (const p of prisms) {
+      p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
 
     // Particles
@@ -896,6 +1002,47 @@
       ctx.fill();
     }
 
+    // Terrace Sluice Prism Stalks & Light Beams
+    for (const p of prisms) {
+      // Light beam illuminating safe pathway
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
+      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
+      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 290, -0.22, 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Prism stalk base & rotating crystal head
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#5eead4';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-6, -9);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Mines
     for (const m of mines) {
       ctx.save();
@@ -961,17 +1108,21 @@
 
     // Player Submarine + Periscope Beam
     if (player) {
-      // Spotlight beam aimed at mouse
+      const beamRange = 260 + player.periscopeHeight * 90;
+      const beamSpread = 0.28 + player.periscopeHeight * 0.12;
+      const mastTopY = -30 - player.periscopeHeight * 22;
+
+      // Spotlight beam aimed at mouse from periscope lens
       ctx.save();
-      ctx.translate(player.x, player.y);
+      ctx.translate(player.x, player.y + mastTopY * 0.35);
       ctx.rotate(player.aimAngle);
-      const beamGrad = ctx.createRadialGradient(18, 0, 8, 120, 0, 260);
-      beamGrad.addColorStop(0, 'rgba(255, 238, 175, 0.28)');
+      const beamGrad = ctx.createRadialGradient(18, 0, 8, beamRange * 0.5, 0, beamRange);
+      beamGrad.addColorStop(0, 'rgba(255, 238, 175, 0.3)');
       beamGrad.addColorStop(1, 'rgba(255, 238, 175, 0)');
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
       ctx.moveTo(10, 0);
-      ctx.arc(10, 0, 260, -0.28, 0.28);
+      ctx.arc(10, 0, beamRange, -beamSpread, beamSpread);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -983,17 +1134,24 @@
         ctx.globalAlpha = 0.5;
       }
 
-      // Periscope mast reaching slightly upward
+      // Extendable Periscope mast
       ctx.strokeStyle = '#d9a43d';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(0, -14);
-      ctx.lineTo(0, -32);
-      ctx.lineTo(player.facing * 9, -32);
+      ctx.lineTo(0, mastTopY);
+      ctx.lineTo(Math.cos(player.aimAngle) * 10, mastTopY + Math.sin(player.aimAngle) * 4);
       ctx.stroke();
 
-      // Hull
+      // Periscope lens glow
+      ctx.fillStyle = player.periscopeExtended ? '#fef08a' : '#5eead4';
+      ctx.beginPath();
+      ctx.arc(Math.cos(player.aimAngle) * 10, mastTopY + Math.sin(player.aimAngle) * 4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hull with smooth directional tilt
       ctx.scale(player.facing, 1);
+      ctx.rotate(player.tilt);
       ctx.fillStyle = '#e5a933';
       ctx.strokeStyle = '#fff0c2';
       ctx.lineWidth = 2;
@@ -1002,9 +1160,10 @@
       ctx.fill();
       ctx.stroke();
 
-      // Propeller fin
+      // Animated propeller blades
+      const bladeScale = Math.sin(player.propPhase);
       ctx.fillStyle = '#73531a';
-      ctx.fillRect(-34, -8, 7, 16);
+      ctx.fillRect(-34, -8 * Math.abs(bladeScale) - 2, 7, 16 * Math.abs(bladeScale) + 4);
 
       // Glass viewport
       ctx.fillStyle = '#5eead4';
@@ -1012,6 +1171,11 @@
       ctx.arc(12, -1, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Smooth 90-degree prism stalk rotation
+    for (const p of prisms) {
+      p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
 
     // Particles
@@ -1058,6 +1222,7 @@
     }
     keys.add(e.code);
     if (e.code === 'Space') triggerSonarPing();
+    if (e.code === 'KeyR') rotateNearestPrism();
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   });
 
@@ -1078,6 +1243,15 @@
     mouse.x = pt.x;
     mouse.y = pt.y;
     mouse.active = true;
+
+    // Click directly on a prism stalk to rotate it 90 degrees
+    for (const p of prisms) {
+      if (Math.hypot(pt.x - p.x, pt.y - p.y) <= 28) {
+        rotatePrism(p);
+        return;
+      }
+    }
+
     triggerSonarPing();
   });
 
@@ -1139,11 +1313,11 @@
     startLevel(nextIdx);
   });
 
-  btnMute.addEventListener('click', () => {
-    muted = !muted;
-    setSfx.checked = !muted;
-    btnMute.textContent = muted ? 'MUTE' : 'SFX';
-  });
+  // btnMute.addEventListener('click', () => {
+  //   muted = !muted;
+  //   setSfx.checked = !muted;
+  //   btnMute.textContent = muted ? 'MUTE' : 'SFX';
+  // });
 
   // Boot
   resize();
