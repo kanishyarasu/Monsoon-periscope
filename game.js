@@ -9,9 +9,12 @@
   const hudLevel = document.getElementById('hud-level');
   const hudBuoys = document.getElementById('hud-buoys');
   const hudScore = document.getElementById('hud-score');
+  const hudGravity = document.getElementById('hud-gravity');
   const hudHull = document.getElementById('hud-hull');
   const hudHullBar = document.getElementById('hud-hull-bar');
   const hudTime = document.getElementById('hud-time');
+  const hullPill = hudHull.closest('.hud-pill');
+  const timePill = hudTime.closest('.hud-pill');
   const controlsHint = document.getElementById('controls-hint');
 
   const menuScreen = document.getElementById('menu-screen');
@@ -40,6 +43,7 @@
   const btnBackInstructions = document.getElementById('btn-back-instructions');
   const btnBackSettings = document.getElementById('btn-back-settings');
 
+  const setMusic = document.getElementById('set-music');
   const setSfx = document.getElementById('set-sfx');
   const setShake = document.getElementById('set-shake');
   const setHints = document.getElementById('set-hints');
@@ -59,11 +63,16 @@
   const WORLD_H = 720;
   const SURFACE_Y = 122;
 
-  // Web Audio SFX & Settings
+  // Web Audio SFX & Monsoon Music
   let audioCtx = null;
   let muted = false;
+  let musicEnabled = true;
   let shakeEnabled = true;
   let hintsEnabled = true;
+  let musicGain = null;
+  let musicStarted = false;
+  let moveSfxTimer = 0;
+  let warnSfxTimer = 0;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -72,6 +81,45 @@
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => { });
+    }
+    if (audioCtx && !musicStarted) {
+      startMonsoonMusic();
+    }
+  }
+
+  function startMonsoonMusic() {
+    if (!audioCtx || musicStarted) return;
+    musicStarted = true;
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = musicEnabled && !muted ? 0.045 : 0;
+    musicGain.connect(audioCtx.destination);
+
+    // Filtered noise for soft monsoon rain ambience
+    const bufferSize = audioCtx.sampleRate * 2;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 520;
+
+    noise.connect(filter);
+    filter.connect(musicGain);
+    noise.start();
+  }
+
+  function syncMusicVolume() {
+    if (musicGain && audioCtx) {
+      musicGain.gain.setTargetAtTime(musicEnabled && !muted ? 0.045 : 0, audioCtx.currentTime, 0.1);
     }
   }
 
@@ -111,6 +159,16 @@
   function sfxLose() {
     playTone(260, 0.22, 'sawtooth', 0.08, 180);
     setTimeout(() => playTone(180, 0.32, 'sawtooth', 0.09, 90), 170);
+  }
+  function sfxMove() {
+    playTone(95, 0.1, 'sine', 0.025, 72);
+  }
+  function sfxEnemyWarn() {
+    playTone(880, 0.08, 'square', 0.035);
+    setTimeout(() => playTone(880, 0.08, 'square', 0.035), 110);
+  }
+  function sfxWaterWarn() {
+    playTone(210, 0.18, 'sine', 0.05, 130);
   }
 
   // Exactly 3 Playable Levels
@@ -271,10 +329,16 @@
 
   // State
   const STORAGE_KEY = 'monsoon_periscope_unlocked';
+  const SCORES_KEY = 'monsoon_periscope_scores';
   let unlockedLevel = 0;
+  let levelScores = [0, 0, 0];
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
     if (!Number.isNaN(saved) && saved >= 0 && saved <= 2) unlockedLevel = saved;
+    const savedScores = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+    if (Array.isArray(savedScores) && savedScores.length === 3) {
+      levelScores = savedScores.map((n) => Number(n) || 0);
+    }
   } catch (_) { }
 
   let selectedLevel = 0;
@@ -400,7 +464,9 @@
       dir: p.dir,
       angle: p.dir * (Math.PI / 2),
       targetAngle: p.dir * (Math.PI / 2),
-      isSafe: true
+      isSafe: true,
+      scoredSafe: false,
+      crossedSafe: false
     }));
 
     sentries = (level.sentries || []).map((s) => ({
@@ -473,6 +539,12 @@
       const timeBonus = Math.round(timeLeft * 10);
       const hullBonus = Math.round(player.hull * 5);
       score += timeBonus + hullBonus;
+      if (score > levelScores[currentLevelIndex]) {
+        levelScores[currentLevelIndex] = score;
+        try {
+          localStorage.setItem(SCORES_KEY, JSON.stringify(levelScores));
+        } catch (_) {}
+      }
       resultBadge.textContent = 'SECTOR CLEAR';
       resultBadge.classList.remove('lose');
       resultTitle.textContent = currentLevelIndex === 2 ? 'MISSION COMPLETE' : 'EXTRACTION COMPLETE';
@@ -504,19 +576,32 @@
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
+  let lastHudKey = '';
+
   function updateHUD() {
     if (!player) return;
     const collected = buoys.filter((b) => b.collected).length;
+    const arrows = ['↓', '←', '↑', '→'];
+    const h = Math.max(0, Math.round(player.hull));
+    const timeStr = formatTime(timeLeft);
+    const gravStr = `${arrows[gravityDir]} · ${actionCount % 5}/5`;
+    const key = `${level.label}|${collected}|${score}|${gravStr}|${h}|${timeStr}`;
+    if (key === lastHudKey) return;
+    lastHudKey = key;
+
     hudLevel.textContent = level.label;
     hudBuoys.textContent = `${collected} / ${buoys.length}`;
     hudScore.textContent = String(score);
-    const h = Math.max(0, Math.round(player.hull));
+    hudGravity.textContent = gravStr;
     hudHull.textContent = String(h);
     hudHullBar.style.width = `${h}%`;
-    hudTime.textContent = formatTime(timeLeft);
+    hudTime.textContent = timeStr;
+    if (hullPill) hullPill.classList.toggle('danger', h <= 30);
+    if (timePill) timePill.classList.toggle('danger', timeLeft <= 15);
   }
 
   function spawnParticles(x, y, color, count = 10, speed = 110) {
+    if (particles.length > 120) return;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (0.35 + Math.random() * 0.85) * speed;
@@ -616,6 +701,10 @@
     prism.dir = (prism.dir + 1) % 4;
     prism.targetAngle += Math.PI / 2;
     evaluatePrismPathways();
+    if (prism.isSafe && !prism.scoredSafe) {
+      prism.scoredSafe = true;
+      score += 100;
+    }
     registerAction();
     playTone(prism.isSafe ? 520 : 310, 0.12, 'triangle', 0.06, prism.isSafe ? 740 : 220);
     spawnParticles(prism.x, prism.y, prism.isSafe ? '#4ade80' : '#ff5c67', 8, 70);
@@ -638,6 +727,7 @@
   function damagePlayer(amount, pushX = 0, pushY = 0) {
     if (player.invuln > 0 || mode !== 'playing') return;
     player.hull = Math.max(0, player.hull - amount);
+    score = Math.max(0, score - (amount >= 20 ? 75 : 50));
     player.invuln = 1.05;
     player.vx += pushX;
     player.vy += pushY;
@@ -716,6 +806,11 @@
     if (keys.has('ArrowDown') || keys.has('KeyS')) iy += 1;
 
     if (ix !== 0 || iy !== 0) {
+      moveSfxTimer -= dt;
+      if (moveSfxTimer <= 0) {
+        sfxMove();
+        moveSfxTimer = 0.28;
+      }
       const len = Math.hypot(ix, iy);
       ix /= len;
       iy /= len;
@@ -975,11 +1070,14 @@
         player.y - player.r < ro.y + ro.h
       ) {
         player.vy += ro.flowSpeed * dt * 2.2;
+        sfxWaterWarn();
         damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
       }
     }
 
     // Patrolling Enemy Sentries
+    warnSfxTimer = Math.max(0, warnSfxTimer - dt);
+    let anyAlert = false;
     for (const s of sentries) {
       const target = s.path[s.wpIndex];
       const dx = target.x - s.x;
@@ -1001,11 +1099,16 @@
       const pdy = player.y - s.y;
       const pdist = Math.hypot(pdx, pdy);
       s.alert = pdist < 175;
+      if (s.alert) anyAlert = true;
       if (pdist < player.r + s.r) {
         const nx = pdx / (pdist || 1);
         const ny = pdy / (pdist || 1);
         damagePlayer(28, nx * 260, ny * 260);
       }
+    }
+    if (anyAlert && warnSfxTimer <= 0) {
+      sfxEnemyWarn();
+      warnSfxTimer = 1.1;
     }
 
     // Smooth 90-degree prism stalk rotation & live pathway detection
@@ -1013,6 +1116,24 @@
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
     evaluatePrismPathways();
+
+    // Award points for crossing an identified safe pathway
+    for (const p of prisms) {
+      if (p.isSafe && !p.crossedSafe) {
+        const a = p.dir * (Math.PI / 2);
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const vx = player.x - p.x;
+        const vy = player.y - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        if (proj > 30 && proj < 270 && perp < 42) {
+          p.crossedSafe = true;
+          score += 150;
+          spawnParticles(player.x, player.y, '#4ade80', 10, 90);
+        }
+      }
+    }
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1492,11 +1613,14 @@
         player.y - player.r < ro.y + ro.h
       ) {
         player.vy += ro.flowSpeed * dt * 2.2;
+        sfxWaterWarn();
         damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
       }
     }
 
     // Patrolling Enemy Sentries
+    warnSfxTimer = Math.max(0, warnSfxTimer - dt);
+    let anyAlert = false;
     for (const s of sentries) {
       const target = s.path[s.wpIndex];
       const dx = target.x - s.x;
@@ -1518,11 +1642,16 @@
       const pdy = player.y - s.y;
       const pdist = Math.hypot(pdx, pdy);
       s.alert = pdist < 175;
+      if (s.alert) anyAlert = true;
       if (pdist < player.r + s.r) {
         const nx = pdx / (pdist || 1);
         const ny = pdy / (pdist || 1);
         damagePlayer(28, nx * 260, ny * 260);
       }
+    }
+    if (anyAlert && warnSfxTimer <= 0) {
+      sfxEnemyWarn();
+      warnSfxTimer = 1.1;
     }
 
     // Smooth 90-degree prism stalk rotation & live pathway detection
@@ -1530,6 +1659,24 @@
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
     evaluatePrismPathways();
+
+    // Award points for crossing an identified safe pathway
+    for (const p of prisms) {
+      if (p.isSafe && !p.crossedSafe) {
+        const a = p.dir * (Math.PI / 2);
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const vx = player.x - p.x;
+        const vy = player.y - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        if (proj > 30 && proj < 270 && perp < 42) {
+          p.crossedSafe = true;
+          score += 150;
+          spawnParticles(player.x, player.y, '#4ade80', 10, 90);
+        }
+      }
+    }
 
     // Particles
     for (const p of particles) {
@@ -1554,33 +1701,20 @@
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
 
-    // Gravity rotation indicator + Level 1 beginner tip
-    if (mode === 'playing') {
-      const arrows = ['↓', '←', '↑', '→'];
+    // Level 1 beginner tip
+    if (mode === 'playing' && currentLevelIndex === 0) {
       ctx.save();
-      ctx.fillStyle = 'rgba(7, 24, 30, 0.78)';
-      ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+      ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
+      ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(18, WORLD_H - 48, 152, 32, 16);
+      ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#c4b5fd';
-      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.fillStyle = '#ccfbf1';
+      ctx.font = '600 12px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`GRAVITY ${arrows[gravityDir]} (${actionCount % 5}/5)`, 94, WORLD_H - 28);
-
-      if (currentLevelIndex === 0) {
-        ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
-        ctx.beginPath();
-        ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ccfbf1';
-        ctx.font = '600 12px Segoe UI, sans-serif';
-        ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
-      }
+      ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
       ctx.restore();
     }
 
@@ -1678,10 +1812,12 @@
   btnBackLevels.addEventListener('click', () => showMenuPanel(menuMain));
   btnBackInstructions.addEventListener('click', () => showMenuPanel(menuMain));
   btnBackSettings.addEventListener('click', () => {
+    musicEnabled = setMusic.checked;
     muted = !setSfx.checked;
     shakeEnabled = setShake.checked;
     hintsEnabled = setHints.checked;
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
+    syncMusicVolume();
     showMenuPanel(menuMain);
   });
   btnPause.addEventListener('click', togglePause);
@@ -1700,6 +1836,7 @@
     muted = !muted;
     setSfx.checked = !muted;
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
+    syncMusicVolume();
   });
 
   // Boot

@@ -28,6 +28,10 @@
           <span class="hud-label">SCORE</span>
           <span id="hud-score" class="hud-value">0</span>
         </div>
+        <div class="hud-pill">
+          <span class="hud-label">GRAVITY</span>
+          <span id="hud-gravity" class="hud-value">↓ · 0/5</span>
+        </div>
       </div>
 
       <div class="hud-group">
@@ -231,23 +235,61 @@
       <!-- Instructions Modal -->
       <div id="menu-instructions" class="panel menu-panel compact-wide hidden animate-in">
         <div class="badge">FIELD MANUAL</div>
-        <h2 class="modal-title">INSTRUCTIONS</h2>
+        <h2 class="modal-title">HOW TO PLAY</h2>
         <div class="instructions-list">
           <div class="inst-item">
-            <span class="inst-tag">MOVE</span>
-            <p>Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> to navigate through currents and rock corridors.</p>
+            <div class="inst-demo" aria-hidden="true">
+              <svg viewBox="0 0 64 48">
+                <ellipse cx="32" cy="26" rx="18" ry="9" fill="#e5a933" />
+                <circle cx="40" cy="25" r="3.5" fill="#5eead4" />
+                <path d="M32,17 L32,8 L39,8" stroke="#d9a43d" stroke-width="2.5" fill="none" />
+              </svg>
+            </div>
+            <div>
+              <span class="inst-tag">CONTROLS</span>
+              <p>Move with <kbd>WASD</kbd> / <kbd>Arrows</kbd>. Aim with <kbd>Mouse</kbd>, press <kbd>Click</kbd> / <kbd>Space</kbd> to <strong>Sonar Ping</strong>, and hold <kbd>Shift</kbd> / <kbd>E</kbd> to extend your periscope.</p>
+            </div>
           </div>
+
           <div class="inst-item">
-            <span class="inst-tag">PERISCOPE</span>
-            <p>Move your <kbd>Mouse</kbd> to aim the spotlight beam. Press <kbd>Click</kbd> or <kbd>Space</kbd> to fire a <strong>Sonar Ping</strong>.</p>
+            <div class="inst-demo" aria-hidden="true">
+              <svg viewBox="0 0 64 48">
+                <polygon points="18,24 8,17 8,31" fill="#4ade80" stroke="#fef08a" stroke-width="1.5" />
+                <path d="M18,24 L56,12 L56,36 Z" fill="rgba(74, 222, 128, 0.35)" />
+                <text x="38" y="27" fill="#4ade80" font-size="8" font-weight="bold" text-anchor="middle">SAFE</text>
+              </svg>
+            </div>
+            <div>
+              <span class="inst-tag">PERISCOPE ROTATION</span>
+              <p>Press <kbd>R</kbd> or <strong>Click</strong> a prism stalk to rotate it 90°. <strong>Green</strong> beams mark safe corridors; <strong>Red</strong> beams warn of blocked routes.</p>
+            </div>
           </div>
+
           <div class="inst-item">
-            <span class="inst-tag">OBJECTIVE</span>
-            <p>Collect or sonar-scan all glowing <strong>Weather Buoys</strong> to unlock the green <strong>Extraction Gate</strong> on the right.</p>
+            <div class="inst-demo" aria-hidden="true">
+              <svg viewBox="0 0 64 48">
+                <circle cx="32" cy="24" r="16" stroke="#a78bfa" stroke-width="2" stroke-dasharray="18 6" fill="none" />
+                <text x="32" y="28" fill="#c4b5fd" font-size="13" font-weight="bold" text-anchor="middle">5x ↻</text>
+              </svg>
+            </div>
+            <div>
+              <span class="inst-tag">GRAVITY SHIFTS</span>
+              <p>Every <strong>5th action</strong> (Sonar Ping or Prism Rotation) shifts gravity <strong>90° clockwise</strong> (↓ → ← → ↑ → →). Watch the HUD indicator!</p>
+            </div>
           </div>
+
           <div class="inst-item">
-            <span class="inst-tag">HAZARDS</span>
-            <p>Avoid naval mines, jagged rocks, and whirlpools before your hull or battery timer runs out.</p>
+            <div class="inst-demo" aria-hidden="true">
+              <svg viewBox="0 0 64 48">
+                <rect x="8" y="6" width="16" height="36" rx="4" fill="rgba(94, 214, 232, 0.35)" />
+                <polygon points="52,24 38,16 42,24 38,32" fill="#334155" stroke="#ff5c67" stroke-width="2" />
+                <text x="45" y="13" fill="#ff5c67" font-size="10" font-weight="bold" text-anchor="middle">!</text>
+              </svg>
+            </div>
+            <div>
+              <span class="inst-tag">HAZARDS &amp; GOAL</span>
+              <p>Avoid patrolling <strong>Sentries</strong>, <strong>Mines</strong>, and <strong>Overflowing Water</strong> channels. Collect all golden buoys, then enter the green <strong>Sluice Gate</strong>.</p>
+            </div>
           </div>
         </div>
         <div class="btn-row">
@@ -260,6 +302,10 @@
         <div class="badge">PREFERENCES</div>
         <h2 class="modal-title">SETTINGS</h2>
         <div class="settings-list">
+          <label class="setting-row">
+            <span>Background Music (Monsoon)</span>
+            <input type="checkbox" id="set-music" checked />
+          </label>
           <label class="setting-row">
             <span>Sound Effects (SFX)</span>
             <input type="checkbox" id="set-sfx" checked />
