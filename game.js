@@ -9,9 +9,12 @@
   const hudLevel = document.getElementById('hud-level');
   const hudBuoys = document.getElementById('hud-buoys');
   const hudScore = document.getElementById('hud-score');
+  const hudGravity = document.getElementById('hud-gravity');
   const hudHull = document.getElementById('hud-hull');
   const hudHullBar = document.getElementById('hud-hull-bar');
   const hudTime = document.getElementById('hud-time');
+  const hullPill = hudHull.closest('.hud-pill');
+  const timePill = hudTime.closest('.hud-pill');
   const controlsHint = document.getElementById('controls-hint');
 
   const menuScreen = document.getElementById('menu-screen');
@@ -521,13 +524,17 @@
   function updateHUD() {
     if (!player) return;
     const collected = buoys.filter((b) => b.collected).length;
+    const arrows = ['↓', '←', '↑', '→'];
     hudLevel.textContent = level.label;
     hudBuoys.textContent = `${collected} / ${buoys.length}`;
     hudScore.textContent = String(score);
+    hudGravity.textContent = `${arrows[gravityDir]} · ${actionCount % 5}/5`;
     const h = Math.max(0, Math.round(player.hull));
     hudHull.textContent = String(h);
     hudHullBar.style.width = `${h}%`;
     hudTime.textContent = formatTime(timeLeft);
+    if (hullPill) hullPill.classList.toggle('danger', h <= 30);
+    if (timePill) timePill.classList.toggle('danger', timeLeft <= 15);
   }
 
   function spawnParticles(x, y, color, count = 10, speed = 110) {
@@ -1609,33 +1616,20 @@
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
 
-    // Gravity rotation indicator + Level 1 beginner tip
-    if (mode === 'playing') {
-      const arrows = ['↓', '←', '↑', '→'];
+    // Level 1 beginner tip
+    if (mode === 'playing' && currentLevelIndex === 0) {
       ctx.save();
-      ctx.fillStyle = 'rgba(7, 24, 30, 0.78)';
-      ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+      ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
+      ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(18, WORLD_H - 48, 152, 32, 16);
+      ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#c4b5fd';
-      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.fillStyle = '#ccfbf1';
+      ctx.font = '600 12px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`GRAVITY ${arrows[gravityDir]} (${actionCount % 5}/5)`, 94, WORLD_H - 28);
-
-      if (currentLevelIndex === 0) {
-        ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
-        ctx.beginPath();
-        ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ccfbf1';
-        ctx.font = '600 12px Segoe UI, sans-serif';
-        ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
-      }
+      ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
       ctx.restore();
     }
 
