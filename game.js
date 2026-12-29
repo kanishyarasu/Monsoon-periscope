@@ -119,25 +119,30 @@
       id: 0,
       label: '1 · EASY',
       name: 'Calm Backwaters',
-      timeLimit: 90,
-      rainCount: 70,
-      rainSpeed: 420,
-      currentX: -12,
-      darkness: 0.14,
+      timeLimit: 110,
+      rainCount: 55,
+      rainSpeed: 360,
+      currentX: -6,
+      darkness: 0.08,
       lightning: false,
       start: { x: 110, y: 380 },
-      gate: { x: 1175, y: 360, w: 62, h: 165 },
+      gate: { x: 1175, y: 350, w: 66, h: 175 },
       rocks: [
-        { x: 300, y: 580, w: 180, h: 140 },
-        { x: 560, y: 245, w: 140, h: 72 },
-        { x: 820, y: 565, w: 170, h: 155 }
+        { x: 310, y: 590, w: 165, h: 130 },
+        { x: 575, y: 245, w: 125, h: 64 },
+        { x: 835, y: 575, w: 155, h: 145 }
       ],
       mines: [
-        { x: 430, y: 370, r: 19, ax: 0, ay: 65, speed: 1.2, phase: 0 },
-        { x: 740, y: 340, r: 19, ax: 0, ay: 75, speed: 1.4, phase: 1.8 },
-        { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
+        { x: 440, y: 375, r: 18, ax: 0, ay: 45, speed: 0.85, phase: 0 },
+        { x: 750, y: 345, r: 18, ax: 0, ay: 50, speed: 0.95, phase: 1.8 }
       ],
       whirlpools: [],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 40, h: 175, flowSpeed: 110, damage: 10 }
+      ],
+      sentries: [
+        { speed: 48, r: 17, path: [{ x: 480, y: 205 }, { x: 630, y: 205 }] }
+      ],
       prisms: [
         { x: 390, y: 235, dir: 0 },
         { x: 755, y: 500, dir: 3 }
@@ -178,6 +183,14 @@
       ],
       whirlpools: [
         { x: 690, y: 245, r: 82, pull: 90 }
+      ],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 54, h: 255, flowSpeed: 220, damage: 18 },
+        { x: 680, y: SURFACE_Y, w: 54, h: 270, flowSpeed: 240, damage: 18 }
+      ],
+      sentries: [
+        { speed: 95, r: 19, path: [{ x: 380, y: 210 }, { x: 520, y: 210 }, { x: 520, y: 490 }] },
+        { speed: 105, r: 19, path: [{ x: 890, y: 200 }, { x: 1060, y: 360 }, { x: 890, y: 510 }] }
       ],
       prisms: [
         { x: 395, y: 470, dir: 0 },
@@ -227,6 +240,16 @@
         { x: 520, y: 575, r: 90, pull: 125 },
         { x: 875, y: 225, r: 86, pull: 120 }
       ],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 62, h: 295, flowSpeed: 290, damage: 22 },
+        { x: 680, y: SURFACE_Y, w: 62, h: 310, flowSpeed: 310, damage: 22 },
+        { x: 1020, y: SURFACE_Y, w: 62, h: 290, flowSpeed: 300, damage: 22 }
+      ],
+      sentries: [
+        { speed: 120, r: 20, path: [{ x: 350, y: 195 }, { x: 560, y: 195 }, { x: 560, y: 500 }] },
+        { speed: 130, r: 20, path: [{ x: 640, y: 220 }, { x: 830, y: 400 }, { x: 640, y: 580 }] },
+        { speed: 140, r: 20, path: [{ x: 960, y: 190 }, { x: 1110, y: 360 }, { x: 960, y: 560 }] }
+      ],
       prisms: [
         { x: 335, y: 325, dir: 0 },
         { x: 585, y: 465, dir: 3 },
@@ -263,11 +286,14 @@
   let lightningAlpha = 0;
   let lightningCooldown = 4.5;
   let screenShake = 0;
+  let gravityDir = 0; // 0: Down, 1: Left, 2: Up, 3: Right
+  let actionCount = 0;
 
   let level = LEVELS[0];
   let player = null;
   let buoys = [];
   let mines = [];
+  let sentries = [];
   let prisms = [];
   let rain = [];
   let particles = [];
@@ -325,6 +351,8 @@
     lightningAlpha = 0;
     lightningCooldown = 3.5 + Math.random() * 4;
     screenShake = 0;
+    gravityDir = 0;
+    actionCount = 0;
     particles = [];
     sonarWaves = [];
 
@@ -371,8 +399,22 @@
       y: p.y,
       dir: p.dir,
       angle: p.dir * (Math.PI / 2),
-      targetAngle: p.dir * (Math.PI / 2)
+      targetAngle: p.dir * (Math.PI / 2),
+      isSafe: true
     }));
+
+    sentries = (level.sentries || []).map((s) => ({
+      path: s.path,
+      speed: s.speed,
+      r: s.r,
+      x: s.path[0].x,
+      y: s.path[0].y,
+      wpIndex: 1,
+      dir: 1,
+      angle: 0,
+      alert: false
+    }));
+    evaluatePrismPathways();
 
     initRain(level);
     updateHUD();
@@ -491,10 +533,20 @@
     }
   }
 
+  function registerAction() {
+    actionCount += 1;
+    if (actionCount % 5 === 0) {
+      gravityDir = (gravityDir + 1) % 4;
+      playTone(330, 0.22, 'sine', 0.08, 495);
+      if (player) spawnParticles(player.x, player.y, '#a78bfa', 14, 110);
+    }
+  }
+
   function triggerSonarPing() {
     if (mode !== 'playing' || !player || player.pingCooldown > 0) return;
     player.pingCooldown = 0.65;
     sfxPing();
+    registerAction();
     const pingRange = player.periscopeExtended ? 325 : 255;
     sonarWaves.push({
       x: player.x,
@@ -505,11 +557,68 @@
     });
   }
 
+  function evaluatePrismPathways() {
+    const beamLen = 290;
+    const corridorHalfW = 36;
+    for (const p of prisms) {
+      const a = p.dir * (Math.PI / 2);
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      let blocked = false;
+
+      // Check rock obstacles along beam corridor
+      for (const r of level.rocks) {
+        const cx = r.x + r.w * 0.5;
+        const cy = r.y + r.h * 0.5;
+        const vx = cx - p.x;
+        const vy = cy - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        const radius = Math.max(r.w, r.h) * 0.42;
+        if (proj > 0 && proj < beamLen + radius && perp < corridorHalfW + radius) {
+          blocked = true;
+          break;
+        }
+      }
+
+      // Check patrolling mines / sentries along beam corridor
+      if (!blocked) {
+        for (const m of mines) {
+          const vx = m.x - p.x;
+          const vy = m.y - p.y;
+          const proj = vx * dx + vy * dy;
+          const perp = Math.abs(vx * -dy + vy * dx);
+          if (proj > 0 && proj < beamLen && perp < corridorHalfW + m.r) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+
+      if (!blocked) {
+        for (const s of sentries) {
+          const vx = s.x - p.x;
+          const vy = s.y - p.y;
+          const proj = vx * dx + vy * dy;
+          const perp = Math.abs(vx * -dy + vy * dx);
+          if (proj > 0 && proj < beamLen && perp < corridorHalfW + s.r) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+
+      p.isSafe = !blocked;
+    }
+  }
+
   function rotatePrism(prism) {
     prism.dir = (prism.dir + 1) % 4;
     prism.targetAngle += Math.PI / 2;
-    playTone(440, 0.12, 'triangle', 0.06, 660);
-    spawnParticles(prism.x, prism.y, '#5eead4', 8, 70);
+    evaluatePrismPathways();
+    registerAction();
+    playTone(prism.isSafe ? 520 : 310, 0.12, 'triangle', 0.06, prism.isSafe ? 740 : 220);
+    spawnParticles(prism.x, prism.y, prism.isSafe ? '#4ade80' : '#ff5c67', 8, 70);
   }
 
   function rotateNearestPrism() {
@@ -635,8 +744,15 @@
     const speedMag = Math.hypot(player.vx, player.vy);
     player.propPhase += (4 + speedMag * 0.08) * dt;
 
-    // Monsoon current
-    player.vx += level.currentX * dt * 1.4;
+    // Monsoon current + 90-degree rotating gravity
+    const gravStrength = 75 + currentLevelIndex * 35;
+    const gravAngles = [Math.PI / 2, Math.PI, -Math.PI / 2, 0]; // Down, Left, Up, Right
+    const ga = gravAngles[gravityDir];
+    const gx = Math.cos(ga) * gravStrength;
+    const gy = Math.sin(ga) * gravStrength;
+
+    player.vx += (level.currentX * 1.4 + gx) * dt;
+    player.vy += gy * dt;
 
     // Whirlpool pull
     for (const wp of level.whirlpools) {
@@ -681,21 +797,29 @@
       }
     }
 
-    // Terrace Sluice Prism Stalks & Light Beams
+    // Terrace Sluice Prism Stalks & Safe/Dangerous Pathway Beams
     for (const p of prisms) {
-      // Light beam illuminating safe pathway
+      const safeColor = p.isSafe ? '74, 222, 128' : '255, 92, 103';
+
+      // Light beam illuminating safe or blocked pathway
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
-      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
-      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      pGrad.addColorStop(0, `rgba(${safeColor}, 0.34)`);
+      pGrad.addColorStop(1, `rgba(${safeColor}, 0)`);
       ctx.fillStyle = pGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, 290, -0.22, 0.22);
       ctx.closePath();
       ctx.fill();
+
+      // Pathway status label along the beam
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.isSafe ? 'SAFE' : 'BLOCKED', 120, -10);
       ctx.restore();
 
       // Prism stalk base & rotating crystal head
@@ -709,7 +833,7 @@
       ctx.stroke();
 
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -719,6 +843,61 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Enemy Sentries with Patrol Scanner & Proximity Warning
+    for (const s of sentries) {
+      // Scanner cone
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      const scanGrad = ctx.createRadialGradient(0, 0, 4, 55, 0, 110);
+      scanGrad.addColorStop(0, s.alert ? 'rgba(255, 92, 103, 0.35)' : 'rgba(251, 146, 60, 0.22)');
+      scanGrad.addColorStop(1, 'rgba(255, 92, 103, 0)');
+      ctx.fillStyle = scanGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 110, -0.32, 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Proximity warning ring
+      if (s.alert) {
+        const pulse = 1 + Math.sin(elapsed * 10) * 0.18;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (s.r + 12) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 92, 103, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff5c67';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', s.x, s.y - s.r - 12);
+      }
+
+      // Sentry drone body
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = s.alert ? '#ff5c67' : '#fb923c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.r + 4, 0);
+      ctx.lineTo(-s.r * 0.8, -s.r * 0.85);
+      ctx.lineTo(-s.r * 0.45, 0);
+      ctx.lineTo(-s.r * 0.8, s.r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = s.alert ? '#ff5c67' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -757,9 +936,11 @@
       if (sw.r >= sw.maxR) sonarWaves.splice(i, 1);
     }
 
-    // Buoys direct pickup
+    // Buoys direct pickup + gentle gravity drift
     for (const b of buoys) {
       if (b.collected) continue;
+      b.x = Math.max(b.r + 12, Math.min(WORLD_W - b.r - 12, b.x + Math.cos(ga) * 14 * dt));
+      b.baseY = Math.max(SURFACE_Y + b.r + 12, Math.min(WORLD_H - b.r - 12, b.baseY + Math.sin(ga) * 14 * dt));
       b.y = b.baseY + Math.sin(elapsed * 2.4 + b.phase) * 7;
       const dist = Math.hypot(player.x - b.x, player.y - b.y);
       if (dist < player.r + b.r + 6) {
@@ -785,10 +966,53 @@
       }
     }
 
-    // Smooth 90-degree prism stalk rotation
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      if (
+        player.x + player.r > ro.x - ro.w * 0.5 &&
+        player.x - player.r < ro.x + ro.w * 0.5 &&
+        player.y + player.r > ro.y &&
+        player.y - player.r < ro.y + ro.h
+      ) {
+        player.vy += ro.flowSpeed * dt * 2.2;
+        damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
+      }
+    }
+
+    // Patrolling Enemy Sentries
+    for (const s of sentries) {
+      const target = s.path[s.wpIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        s.wpIndex += s.dir;
+        if (s.wpIndex >= s.path.length || s.wpIndex < 0) {
+          s.dir *= -1;
+          s.wpIndex += s.dir * 2;
+        }
+      } else {
+        s.angle = Math.atan2(dy, dx);
+        s.x += (dx / dist) * s.speed * dt;
+        s.y += (dy / dist) * s.speed * dt;
+      }
+
+      const pdx = player.x - s.x;
+      const pdy = player.y - s.y;
+      const pdist = Math.hypot(pdx, pdy);
+      s.alert = pdist < 175;
+      if (pdist < player.r + s.r) {
+        const nx = pdx / (pdist || 1);
+        const ny = pdy / (pdist || 1);
+        damagePlayer(28, nx * 260, ny * 260);
+      }
+    }
+
+    // Smooth 90-degree prism stalk rotation & live pathway detection
     for (const p of prisms) {
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
+    evaluatePrismPathways();
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -944,6 +1168,29 @@
       ctx.stroke();
     }
 
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      const left = ro.x - ro.w * 0.5;
+      const roGrad = ctx.createLinearGradient(0, ro.y, 0, ro.y + ro.h);
+      roGrad.addColorStop(0, 'rgba(186, 242, 255, 0.55)');
+      roGrad.addColorStop(0.7, 'rgba(94, 214, 232, 0.28)');
+      roGrad.addColorStop(1, 'rgba(94, 214, 232, 0)');
+      ctx.fillStyle = roGrad;
+      ctx.fillRect(left, ro.y, ro.w, ro.h);
+
+      // Animated cascading whitewater streaks
+      ctx.strokeStyle = 'rgba(230, 250, 255, 0.55)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const sx = left + 8 + (i * (ro.w - 16)) / 3;
+        const offset = (elapsed * ro.flowSpeed + i * 45) % ro.h;
+        ctx.beginPath();
+        ctx.moveTo(sx, ro.y + offset);
+        ctx.lineTo(sx, Math.min(ro.y + ro.h, ro.y + offset + 24));
+        ctx.stroke();
+      }
+    }
+
     // Whirlpools
     for (const wp of level.whirlpools) {
       ctx.save();
@@ -1002,21 +1249,29 @@
       ctx.fill();
     }
 
-    // Terrace Sluice Prism Stalks & Light Beams
+    // Terrace Sluice Prism Stalks & Safe/Dangerous Pathway Beams
     for (const p of prisms) {
-      // Light beam illuminating safe pathway
+      const safeColor = p.isSafe ? '74, 222, 128' : '255, 92, 103';
+
+      // Light beam illuminating safe or blocked pathway
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
-      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
-      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      pGrad.addColorStop(0, `rgba(${safeColor}, 0.34)`);
+      pGrad.addColorStop(1, `rgba(${safeColor}, 0)`);
       ctx.fillStyle = pGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, 290, -0.22, 0.22);
       ctx.closePath();
       ctx.fill();
+
+      // Pathway status label along the beam
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.isSafe ? 'SAFE' : 'BLOCKED', 120, -10);
       ctx.restore();
 
       // Prism stalk base & rotating crystal head
@@ -1030,7 +1285,7 @@
       ctx.stroke();
 
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1040,6 +1295,61 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Enemy Sentries with Patrol Scanner & Proximity Warning
+    for (const s of sentries) {
+      // Scanner cone
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      const scanGrad = ctx.createRadialGradient(0, 0, 4, 55, 0, 110);
+      scanGrad.addColorStop(0, s.alert ? 'rgba(255, 92, 103, 0.35)' : 'rgba(251, 146, 60, 0.22)');
+      scanGrad.addColorStop(1, 'rgba(255, 92, 103, 0)');
+      ctx.fillStyle = scanGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 110, -0.32, 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Proximity warning ring
+      if (s.alert) {
+        const pulse = 1 + Math.sin(elapsed * 10) * 0.18;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (s.r + 12) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 92, 103, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff5c67';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', s.x, s.y - s.r - 12);
+      }
+
+      // Sentry drone body
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = s.alert ? '#ff5c67' : '#fb923c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.r + 4, 0);
+      ctx.lineTo(-s.r * 0.8, -s.r * 0.85);
+      ctx.lineTo(-s.r * 0.45, 0);
+      ctx.lineTo(-s.r * 0.8, s.r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = s.alert ? '#ff5c67' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -1173,10 +1483,53 @@
       ctx.restore();
     }
 
-    // Smooth 90-degree prism stalk rotation
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      if (
+        player.x + player.r > ro.x - ro.w * 0.5 &&
+        player.x - player.r < ro.x + ro.w * 0.5 &&
+        player.y + player.r > ro.y &&
+        player.y - player.r < ro.y + ro.h
+      ) {
+        player.vy += ro.flowSpeed * dt * 2.2;
+        damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
+      }
+    }
+
+    // Patrolling Enemy Sentries
+    for (const s of sentries) {
+      const target = s.path[s.wpIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        s.wpIndex += s.dir;
+        if (s.wpIndex >= s.path.length || s.wpIndex < 0) {
+          s.dir *= -1;
+          s.wpIndex += s.dir * 2;
+        }
+      } else {
+        s.angle = Math.atan2(dy, dx);
+        s.x += (dx / dist) * s.speed * dt;
+        s.y += (dy / dist) * s.speed * dt;
+      }
+
+      const pdx = player.x - s.x;
+      const pdy = player.y - s.y;
+      const pdist = Math.hypot(pdx, pdy);
+      s.alert = pdist < 175;
+      if (pdist < player.r + s.r) {
+        const nx = pdx / (pdist || 1);
+        const ny = pdy / (pdist || 1);
+        damagePlayer(28, nx * 260, ny * 260);
+      }
+    }
+
+    // Smooth 90-degree prism stalk rotation & live pathway detection
     for (const p of prisms) {
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
+    evaluatePrismPathways();
 
     // Particles
     for (const p of particles) {
@@ -1199,6 +1552,36 @@
     if (lightningAlpha > 0) {
       ctx.fillStyle = `rgba(220, 240, 255, ${lightningAlpha})`;
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
+    // Gravity rotation indicator + Level 1 beginner tip
+    if (mode === 'playing') {
+      const arrows = ['↓', '←', '↑', '→'];
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 24, 30, 0.78)';
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(18, WORLD_H - 48, 152, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c4b5fd';
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`GRAVITY ${arrows[gravityDir]} (${actionCount % 5}/5)`, 94, WORLD_H - 28);
+
+      if (currentLevelIndex === 0) {
+        ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+        ctx.beginPath();
+        ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ccfbf1';
+        ctx.font = '600 12px Segoe UI, sans-serif';
+        ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
+      }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -1313,11 +1696,11 @@
     startLevel(nextIdx);
   });
 
-  // btnMute.addEventListener('click', () => {
-  //   muted = !muted;
-  //   setSfx.checked = !muted;
-  //   btnMute.textContent = muted ? 'MUTE' : 'SFX';
-  // });
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    setSfx.checked = !muted;
+    btnMute.textContent = muted ? 'MUTE' : 'SFX';
+  });
 
   // Boot
   resize();
