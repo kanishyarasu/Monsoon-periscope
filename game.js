@@ -119,30 +119,29 @@
       id: 0,
       label: '1 · EASY',
       name: 'Calm Backwaters',
-      timeLimit: 90,
-      rainCount: 70,
-      rainSpeed: 420,
-      currentX: -12,
-      darkness: 0.14,
+      timeLimit: 110,
+      rainCount: 55,
+      rainSpeed: 360,
+      currentX: -6,
+      darkness: 0.08,
       lightning: false,
       start: { x: 110, y: 380 },
-      gate: { x: 1175, y: 360, w: 62, h: 165 },
+      gate: { x: 1175, y: 350, w: 66, h: 175 },
       rocks: [
-        { x: 300, y: 580, w: 180, h: 140 },
-        { x: 560, y: 245, w: 140, h: 72 },
-        { x: 820, y: 565, w: 170, h: 155 }
+        { x: 310, y: 590, w: 165, h: 130 },
+        { x: 575, y: 245, w: 125, h: 64 },
+        { x: 835, y: 575, w: 155, h: 145 }
       ],
       mines: [
-        { x: 430, y: 370, r: 19, ax: 0, ay: 65, speed: 1.2, phase: 0 },
-        { x: 740, y: 340, r: 19, ax: 0, ay: 75, speed: 1.4, phase: 1.8 },
-        { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
+        { x: 440, y: 375, r: 18, ax: 0, ay: 45, speed: 0.85, phase: 0 },
+        { x: 750, y: 345, r: 18, ax: 0, ay: 50, speed: 0.95, phase: 1.8 }
       ],
       whirlpools: [],
       runoffs: [
-        { x: 290, y: SURFACE_Y, w: 46, h: 210, flowSpeed: 150, damage: 14 }
+        { x: 290, y: SURFACE_Y, w: 40, h: 175, flowSpeed: 110, damage: 10 }
       ],
       sentries: [
-        { speed: 68, r: 18, path: [{ x: 470, y: 210 }, { x: 640, y: 210 }] }
+        { speed: 48, r: 17, path: [{ x: 480, y: 205 }, { x: 630, y: 205 }] }
       ],
       prisms: [
         { x: 390, y: 235, dir: 0 },
@@ -1555,7 +1554,7 @@
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
 
-    // Gravity rotation indicator
+    // Gravity rotation indicator + Level 1 beginner tip
     if (mode === 'playing') {
       const arrows = ['↓', '←', '↑', '→'];
       ctx.save();
@@ -1570,6 +1569,18 @@
       ctx.font = 'bold 12px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`GRAVITY ${arrows[gravityDir]} (${actionCount % 5}/5)`, 94, WORLD_H - 28);
+
+      if (currentLevelIndex === 0) {
+        ctx.fillStyle = 'rgba(7, 24, 30, 0.72)';
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+        ctx.beginPath();
+        ctx.roundRect(WORLD_W * 0.5 - 270, SURFACE_Y + 14, 540, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ccfbf1';
+        ctx.font = '600 12px Segoe UI, sans-serif';
+        ctx.fillText('TIP: Collect 5 golden buoys, rotate prisms (R or Click), then enter the green Sluice Gate.', WORLD_W * 0.5, SURFACE_Y + 32);
+      }
       ctx.restore();
     }
 
