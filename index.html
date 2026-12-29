@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monsoon Periscope</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -49,15 +52,94 @@
       <span><kbd>Click</kbd> / <kbd>Space</kbd> Sonar Ping</span>
     </div>
 
-    <!-- Main Menu Overlay -->
-    <section id="menu-screen" class="overlay">
-      <div class="panel">
+    <!-- Main Menu Overlay with Hillside & Paddy Field Landscape -->
+    <section id="menu-screen" class="overlay menu-backdrop">
+      <div class="landscape-bg" aria-hidden="true">
+        <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" class="landscape-svg">
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0b1f29" />
+              <stop offset="48%" stop-color="#193d47" />
+              <stop offset="100%" stop-color="#2e5e59" />
+            </linearGradient>
+            <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e4a45" />
+              <stop offset="100%" stop-color="#12302e" />
+            </linearGradient>
+            <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#275c49" />
+              <stop offset="100%" stop-color="#163b31" />
+            </linearGradient>
+            <linearGradient id="paddyLight" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3c7a52" />
+              <stop offset="100%" stop-color="#25543b" />
+            </linearGradient>
+            <linearGradient id="paddyDark" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#26593e" />
+              <stop offset="100%" stop-color="#143527" />
+            </linearGradient>
+            <linearGradient id="mistGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(196, 232, 224, 0)" />
+              <stop offset="50%" stop-color="rgba(196, 232, 224, 0.14)" />
+              <stop offset="100%" stop-color="rgba(196, 232, 224, 0)" />
+            </linearGradient>
+          </defs>
+
+          <!-- Monsoon Sky -->
+          <rect width="1440" height="800" fill="url(#skyGrad)" />
+
+          <!-- Soft Monsoon Glow -->
+          <circle cx="1060" cy="185" r="140" fill="rgba(244, 185, 66, 0.08)" />
+
+          <!-- Far Hills -->
+          <path d="M0,360 Q220,250 480,320 T960,295 T1440,340 L1440,800 L0,800 Z" fill="url(#hillFar)" />
+          <!-- Mid Hills -->
+          <path d="M0,420 Q290,330 580,400 T1120,375 T1440,430 L1440,800 L0,800 Z" fill="url(#hillMid)" />
+
+          <!-- Valley Mist -->
+          <rect x="0" y="340" width="1440" height="140" fill="url(#mistGrad)" />
+
+          <!-- Terraced Paddy Fields -->
+          <path d="M0,490 Q360,440 720,485 T1440,475 L1440,800 L0,800 Z" fill="url(#paddyLight)" />
+          <path d="M0,545 Q340,505 700,545 T1440,535 L1440,800 L0,800 Z" fill="url(#paddyDark)" />
+          <path d="M0,605 Q380,565 760,605 T1440,595 L1440,800 L0,800 Z" fill="url(#paddyLight)" />
+          <path d="M0,670 Q350,635 740,670 T1440,660 L1440,800 L0,800 Z" fill="url(#paddyDark)" />
+          <path d="M0,735 Q360,705 720,735 T1440,725 L1440,800 L0,800 Z" fill="#10291f" />
+
+          <!-- Subtle Water Sheen Lines on Paddy Terraces -->
+          <path d="M80,522 Q360,486 680,518" stroke="rgba(182, 236, 224, 0.22)" stroke-width="2" fill="none" />
+          <path d="M760,578 Q1060,552 1380,572" stroke="rgba(182, 236, 224, 0.18)" stroke-width="2" fill="none" />
+          <path d="M140,642 Q450,612 790,640" stroke="rgba(182, 236, 224, 0.16)" stroke-width="2" fill="none" />
+        </svg>
+        <div class="rain-layer"></div>
+      </div>
+
+      <!-- Main Menu Card -->
+      <div id="menu-main" class="panel menu-panel animate-in">
         <div class="badge">2D NAVAL ARCADE</div>
         <h1 class="title">MONSOON<br /><span>PERISCOPE</span></h1>
         <p class="subtitle">
-          Navigate flooded storm waters, scan floating weather buoys with your sonar,
-          and reach the Extraction Gate before your hull or battery gives out.
+          Pilot your research submarine beneath flooded monsoon skies, scan weather buoys,
+          and reach the Extraction Gate.
         </p>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="primary-btn menu-btn">PLAY</button>
+          <button id="btn-level-select" class="secondary-btn menu-btn">LEVEL SELECTION</button>
+          <button id="btn-instructions" class="secondary-btn menu-btn">INSTRUCTIONS</button>
+          <button id="btn-settings" class="secondary-btn menu-btn">SETTINGS</button>
+        </div>
+
+        <div class="menu-footer">
+          Selected Sector: <strong id="menu-selected-label">1 · Calm Backwaters (Easy)</strong>
+        </div>
+      </div>
+
+      <!-- Level Selection Modal -->
+      <div id="menu-levels" class="panel menu-panel hidden animate-in">
+        <div class="badge">SECTOR SELECT</div>
+        <h2 class="modal-title">LEVEL SELECTION</h2>
+        <p class="subtitle">Choose a monsoon sector to deploy into.</p>
 
         <div class="level-grid">
           <button class="level-card" data-level="0">
@@ -73,18 +155,72 @@
           <button class="level-card" data-level="2">
             <span class="diff hard">HARD</span>
             <strong>3. Cyclone Trench</strong>
-            <small>9 Buoys · Lightning & Whirlpools · 120s</small>
+            <small>9 Buoys · Lightning &amp; Whirlpools · 120s</small>
           </button>
         </div>
 
-        <button id="btn-start" class="primary-btn">LAUNCH LEVEL 1</button>
+        <div class="btn-row">
+          <button id="btn-start-selected" class="primary-btn">LAUNCH SECTOR</button>
+          <button id="btn-back-levels" class="secondary-btn">BACK</button>
+        </div>
+      </div>
+
+      <!-- Instructions Modal -->
+      <div id="menu-instructions" class="panel menu-panel compact-wide hidden animate-in">
+        <div class="badge">FIELD MANUAL</div>
+        <h2 class="modal-title">INSTRUCTIONS</h2>
+        <div class="instructions-list">
+          <div class="inst-item">
+            <span class="inst-tag">MOVE</span>
+            <p>Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> to navigate through currents and rock corridors.</p>
+          </div>
+          <div class="inst-item">
+            <span class="inst-tag">PERISCOPE</span>
+            <p>Move your <kbd>Mouse</kbd> to aim the spotlight beam. Press <kbd>Click</kbd> or <kbd>Space</kbd> to fire a <strong>Sonar Ping</strong>.</p>
+          </div>
+          <div class="inst-item">
+            <span class="inst-tag">OBJECTIVE</span>
+            <p>Collect or sonar-scan all glowing <strong>Weather Buoys</strong> to unlock the green <strong>Extraction Gate</strong> on the right.</p>
+          </div>
+          <div class="inst-item">
+            <span class="inst-tag">HAZARDS</span>
+            <p>Avoid naval mines, jagged rocks, and whirlpools before your hull or battery timer runs out.</p>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-back-instructions" class="primary-btn">GOT IT</button>
+        </div>
+      </div>
+
+      <!-- Settings Modal -->
+      <div id="menu-settings" class="panel menu-panel compact hidden animate-in">
+        <div class="badge">PREFERENCES</div>
+        <h2 class="modal-title">SETTINGS</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Sound Effects (SFX)</span>
+            <input type="checkbox" id="set-sfx" checked />
+          </label>
+          <label class="setting-row">
+            <span>Screen Shake on Impact</span>
+            <input type="checkbox" id="set-shake" checked />
+          </label>
+          <label class="setting-row">
+            <span>Show Controls Hint</span>
+            <input type="checkbox" id="set-hints" checked />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="btn-back-settings" class="primary-btn">SAVE &amp; BACK</button>
+        </div>
       </div>
     </section>
 
     <!-- Pause Overlay -->
     <section id="pause-screen" class="overlay hidden">
-      <div class="panel compact">
-        <h2>PAUSED</h2>
+      <div class="panel compact animate-in">
+        <div class="badge">STANDBY</div>
+        <h2 class="modal-title">PAUSED</h2>
         <p class="subtitle">The monsoon holds its breath.</p>
         <div class="btn-row">
           <button id="btn-resume" class="primary-btn">RESUME</button>
@@ -96,9 +232,9 @@
 
     <!-- Result Overlay (Win / Lose) -->
     <section id="result-screen" class="overlay hidden">
-      <div class="panel compact">
+      <div class="panel compact animate-in">
         <div id="result-badge" class="badge">SECTOR CLEAR</div>
-        <h2 id="result-title">EXTRACTION COMPLETE</h2>
+        <h2 id="result-title" class="modal-title">EXTRACTION COMPLETE</h2>
         <p id="result-subtitle" class="subtitle">All buoys logged safely.</p>
         <div class="stats-grid">
           <div class="stat"><span>SCORE</span><strong id="res-score">0</strong></div>

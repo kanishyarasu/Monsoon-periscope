@@ -15,6 +15,12 @@
   const controlsHint = document.getElementById('controls-hint');
 
   const menuScreen = document.getElementById('menu-screen');
+  const menuMain = document.getElementById('menu-main');
+  const menuLevels = document.getElementById('menu-levels');
+  const menuInstructions = document.getElementById('menu-instructions');
+  const menuSettings = document.getElementById('menu-settings');
+  const menuSelectedLabel = document.getElementById('menu-selected-label');
+
   const pauseScreen = document.getElementById('pause-screen');
   const resultScreen = document.getElementById('result-screen');
 
@@ -25,7 +31,19 @@
   const resHull = document.getElementById('res-hull');
   const resTime = document.getElementById('res-time');
 
-  const btnStart = document.getElementById('btn-start');
+  const btnPlay = document.getElementById('btn-play');
+  const btnLevelSelect = document.getElementById('btn-level-select');
+  const btnInstructions = document.getElementById('btn-instructions');
+  const btnSettings = document.getElementById('btn-settings');
+  const btnStartSelected = document.getElementById('btn-start-selected');
+  const btnBackLevels = document.getElementById('btn-back-levels');
+  const btnBackInstructions = document.getElementById('btn-back-instructions');
+  const btnBackSettings = document.getElementById('btn-back-settings');
+
+  const setSfx = document.getElementById('set-sfx');
+  const setShake = document.getElementById('set-shake');
+  const setHints = document.getElementById('set-hints');
+
   const btnMute = document.getElementById('btn-mute');
   const btnPause = document.getElementById('btn-pause');
   const btnResume = document.getElementById('btn-resume');
@@ -41,9 +59,11 @@
   const WORLD_H = 720;
   const SURFACE_Y = 122;
 
-  // Web Audio SFX
+  // Web Audio SFX & Settings
   let audioCtx = null;
   let muted = false;
+  let shakeEnabled = true;
+  let hintsEnabled = true;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -332,12 +352,19 @@
     pauseScreen.classList.add('hidden');
     resultScreen.classList.add('hidden');
     hud.classList.remove('hidden');
-    controlsHint.classList.remove('hidden');
+    controlsHint.classList.toggle('hidden', !hintsEnabled);
+  }
+
+  function showMenuPanel(panel) {
+    [menuMain, menuLevels, menuInstructions, menuSettings].forEach((p) => {
+      p.classList.toggle('hidden', p !== panel);
+    });
   }
 
   function showMenu() {
     mode = 'menu';
     menuScreen.classList.remove('hidden');
+    showMenuPanel(menuMain);
     pauseScreen.classList.add('hidden');
     resultScreen.classList.add('hidden');
     hud.classList.add('hidden');
@@ -442,7 +469,7 @@
     player.invuln = 1.05;
     player.vx += pushX;
     player.vy += pushY;
-    screenShake = 9;
+    if (shakeEnabled) screenShake = 9;
     sfxHit();
     spawnParticles(player.x, player.y, '#ff5c67', 16, 150);
     if (player.hull <= 0) {
@@ -955,16 +982,35 @@
     triggerSonarPing();
   });
 
+  const levelNames = [
+    '1 · Calm Backwaters (Easy)',
+    '2 · Squall Channel (Medium)',
+    '3 · Cyclone Trench (Hard)'
+  ];
+
   levelCards.forEach((card) => {
     card.addEventListener('click', () => {
       selectedLevel = Number(card.dataset.level);
       levelCards.forEach((c) => c.classList.toggle('selected', c === card));
-      btnStart.textContent = `LAUNCH LEVEL ${selectedLevel + 1}`;
+      menuSelectedLabel.textContent = levelNames[selectedLevel];
     });
   });
   levelCards[0].classList.add('selected');
 
-  btnStart.addEventListener('click', () => startLevel(selectedLevel));
+  btnPlay.addEventListener('click', () => startLevel(selectedLevel));
+  btnStartSelected.addEventListener('click', () => startLevel(selectedLevel));
+  btnLevelSelect.addEventListener('click', () => showMenuPanel(menuLevels));
+  btnInstructions.addEventListener('click', () => showMenuPanel(menuInstructions));
+  btnSettings.addEventListener('click', () => showMenuPanel(menuSettings));
+  btnBackLevels.addEventListener('click', () => showMenuPanel(menuMain));
+  btnBackInstructions.addEventListener('click', () => showMenuPanel(menuMain));
+  btnBackSettings.addEventListener('click', () => {
+    muted = !setSfx.checked;
+    shakeEnabled = setShake.checked;
+    hintsEnabled = setHints.checked;
+    btnMute.textContent = muted ? 'MUTE' : 'SFX';
+    showMenuPanel(menuMain);
+  });
   btnPause.addEventListener('click', togglePause);
   btnResume.addEventListener('click', togglePause);
   btnRestartPause.addEventListener('click', () => startLevel(currentLevelIndex));
@@ -979,6 +1025,7 @@
 
   btnMute.addEventListener('click', () => {
     muted = !muted;
+    setSfx.checked = !muted;
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
   });
 
