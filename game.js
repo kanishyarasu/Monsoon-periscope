@@ -371,8 +371,10 @@
       y: p.y,
       dir: p.dir,
       angle: p.dir * (Math.PI / 2),
-      targetAngle: p.dir * (Math.PI / 2)
+      targetAngle: p.dir * (Math.PI / 2),
+      isSafe: true
     }));
+    evaluatePrismPathways();
 
     initRain(level);
     updateHUD();
@@ -505,11 +507,54 @@
     });
   }
 
+  function evaluatePrismPathways() {
+    const beamLen = 290;
+    const corridorHalfW = 36;
+    for (const p of prisms) {
+      const a = p.dir * (Math.PI / 2);
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      let blocked = false;
+
+      // Check rock obstacles along beam corridor
+      for (const r of level.rocks) {
+        const cx = r.x + r.w * 0.5;
+        const cy = r.y + r.h * 0.5;
+        const vx = cx - p.x;
+        const vy = cy - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        const radius = Math.max(r.w, r.h) * 0.42;
+        if (proj > 0 && proj < beamLen + radius && perp < corridorHalfW + radius) {
+          blocked = true;
+          break;
+        }
+      }
+
+      // Check patrolling mines / sentries along beam corridor
+      if (!blocked) {
+        for (const m of mines) {
+          const vx = m.x - p.x;
+          const vy = m.y - p.y;
+          const proj = vx * dx + vy * dy;
+          const perp = Math.abs(vx * -dy + vy * dx);
+          if (proj > 0 && proj < beamLen && perp < corridorHalfW + m.r) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+
+      p.isSafe = !blocked;
+    }
+  }
+
   function rotatePrism(prism) {
     prism.dir = (prism.dir + 1) % 4;
     prism.targetAngle += Math.PI / 2;
-    playTone(440, 0.12, 'triangle', 0.06, 660);
-    spawnParticles(prism.x, prism.y, '#5eead4', 8, 70);
+    evaluatePrismPathways();
+    playTone(prism.isSafe ? 520 : 310, 0.12, 'triangle', 0.06, prism.isSafe ? 740 : 220);
+    spawnParticles(prism.x, prism.y, prism.isSafe ? '#4ade80' : '#ff5c67', 8, 70);
   }
 
   function rotateNearestPrism() {
@@ -681,21 +726,29 @@
       }
     }
 
-    // Terrace Sluice Prism Stalks & Light Beams
+    // Terrace Sluice Prism Stalks & Safe/Dangerous Pathway Beams
     for (const p of prisms) {
-      // Light beam illuminating safe pathway
+      const safeColor = p.isSafe ? '74, 222, 128' : '255, 92, 103';
+
+      // Light beam illuminating safe or blocked pathway
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
-      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
-      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      pGrad.addColorStop(0, `rgba(${safeColor}, 0.34)`);
+      pGrad.addColorStop(1, `rgba(${safeColor}, 0)`);
       ctx.fillStyle = pGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, 290, -0.22, 0.22);
       ctx.closePath();
       ctx.fill();
+
+      // Pathway status label along the beam
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.isSafe ? 'SAFE' : 'BLOCKED', 120, -10);
       ctx.restore();
 
       // Prism stalk base & rotating crystal head
@@ -709,7 +762,7 @@
       ctx.stroke();
 
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -785,10 +838,11 @@
       }
     }
 
-    // Smooth 90-degree prism stalk rotation
+    // Smooth 90-degree prism stalk rotation & live pathway detection
     for (const p of prisms) {
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
+    evaluatePrismPathways();
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1002,21 +1056,29 @@
       ctx.fill();
     }
 
-    // Terrace Sluice Prism Stalks & Light Beams
+    // Terrace Sluice Prism Stalks & Safe/Dangerous Pathway Beams
     for (const p of prisms) {
-      // Light beam illuminating safe pathway
+      const safeColor = p.isSafe ? '74, 222, 128' : '255, 92, 103';
+
+      // Light beam illuminating safe or blocked pathway
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
-      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
-      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      pGrad.addColorStop(0, `rgba(${safeColor}, 0.34)`);
+      pGrad.addColorStop(1, `rgba(${safeColor}, 0)`);
       ctx.fillStyle = pGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, 290, -0.22, 0.22);
       ctx.closePath();
       ctx.fill();
+
+      // Pathway status label along the beam
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.isSafe ? 'SAFE' : 'BLOCKED', 120, -10);
       ctx.restore();
 
       // Prism stalk base & rotating crystal head
@@ -1030,7 +1092,7 @@
       ctx.stroke();
 
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = p.isSafe ? '#4ade80' : '#ff5c67';
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1173,10 +1235,11 @@
       ctx.restore();
     }
 
-    // Smooth 90-degree prism stalk rotation
+    // Smooth 90-degree prism stalk rotation & live pathway detection
     for (const p of prisms) {
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
+    evaluatePrismPathways();
 
     // Particles
     for (const p of particles) {
@@ -1313,11 +1376,11 @@
     startLevel(nextIdx);
   });
 
-  // btnMute.addEventListener('click', () => {
-  //   muted = !muted;
-  //   setSfx.checked = !muted;
-  //   btnMute.textContent = muted ? 'MUTE' : 'SFX';
-  // });
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    setSfx.checked = !muted;
+    btnMute.textContent = muted ? 'MUTE' : 'SFX';
+  });
 
   // Boot
   resize();
