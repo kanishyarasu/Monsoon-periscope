@@ -576,23 +576,32 @@
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
+  let lastHudKey = '';
+
   function updateHUD() {
     if (!player) return;
     const collected = buoys.filter((b) => b.collected).length;
     const arrows = ['↓', '←', '↑', '→'];
+    const h = Math.max(0, Math.round(player.hull));
+    const timeStr = formatTime(timeLeft);
+    const gravStr = `${arrows[gravityDir]} · ${actionCount % 5}/5`;
+    const key = `${level.label}|${collected}|${score}|${gravStr}|${h}|${timeStr}`;
+    if (key === lastHudKey) return;
+    lastHudKey = key;
+
     hudLevel.textContent = level.label;
     hudBuoys.textContent = `${collected} / ${buoys.length}`;
     hudScore.textContent = String(score);
-    hudGravity.textContent = `${arrows[gravityDir]} · ${actionCount % 5}/5`;
-    const h = Math.max(0, Math.round(player.hull));
+    hudGravity.textContent = gravStr;
     hudHull.textContent = String(h);
     hudHullBar.style.width = `${h}%`;
-    hudTime.textContent = formatTime(timeLeft);
+    hudTime.textContent = timeStr;
     if (hullPill) hullPill.classList.toggle('danger', h <= 30);
     if (timePill) timePill.classList.toggle('danger', timeLeft <= 15);
   }
 
   function spawnParticles(x, y, color, count = 10, speed = 110) {
+    if (particles.length > 120) return;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (0.35 + Math.random() * 0.85) * speed;
