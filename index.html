@@ -143,17 +143,80 @@
 
         <div class="level-grid">
           <button class="level-card" data-level="0">
-            <span class="diff easy">EASY</span>
+            <div class="level-thumb">
+              <svg viewBox="0 0 220 100" aria-hidden="true">
+                <defs>
+                  <linearGradient id="t1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#174454" />
+                    <stop offset="100%" stop-color="#09212c" />
+                  </linearGradient>
+                </defs>
+                <rect width="220" height="100" fill="url(#t1)" />
+                <path d="M0,34 Q55,26 110,34 T220,34" stroke="#6ee7b7" stroke-width="2" fill="none" opacity="0.6" />
+                <circle cx="155" cy="58" r="10" fill="#f4b942" />
+                <circle cx="155" cy="58" r="16" stroke="#f4b942" stroke-width="1.5" fill="none" opacity="0.45" />
+                <ellipse cx="68" cy="64" rx="22" ry="11" fill="#e5a933" />
+                <circle cx="77" cy="63" r="4" fill="#5eead4" />
+              </svg>
+              <span class="lock-badge hidden">LOCKED</span>
+            </div>
+            <div class="level-meta">
+              <span class="diff easy">EASY</span>
+              <span class="status-tag" data-status="0">UNLOCKED</span>
+            </div>
             <strong>1. Calm Backwaters</strong>
             <small>5 Buoys · Light Drizzle · 90s</small>
           </button>
+
           <button class="level-card" data-level="1">
-            <span class="diff medium">MEDIUM</span>
+            <div class="level-thumb">
+              <svg viewBox="0 0 220 100" aria-hidden="true">
+                <defs>
+                  <linearGradient id="t2" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1e3a4c" />
+                    <stop offset="100%" stop-color="#071620" />
+                  </linearGradient>
+                </defs>
+                <rect width="220" height="100" fill="url(#t2)" />
+                <path d="M0,30 Q35,20 70,30 T140,30 T220,30" stroke="#93c5fd" stroke-width="2" fill="none" opacity="0.6" />
+                <polygon points="168,6 156,24 166,24 158,40 178,20 167,20" fill="#fde047" opacity="0.85" />
+                <circle cx="148" cy="66" r="11" fill="#334155" stroke="#94a3b8" stroke-width="2" />
+                <circle cx="148" cy="66" r="3.5" fill="#ff5c67" />
+                <ellipse cx="64" cy="64" rx="20" ry="10" fill="#e5a933" />
+              </svg>
+              <span class="lock-badge">LOCKED</span>
+            </div>
+            <div class="level-meta">
+              <span class="diff medium">MEDIUM</span>
+              <span class="status-tag" data-status="1">LOCKED</span>
+            </div>
             <strong>2. Squall Channel</strong>
             <small>7 Buoys · Cross-Current · 105s</small>
           </button>
+
           <button class="level-card" data-level="2">
-            <span class="diff hard">HARD</span>
+            <div class="level-thumb">
+              <svg viewBox="0 0 220 100" aria-hidden="true">
+                <defs>
+                  <linearGradient id="t3" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#281e36" />
+                    <stop offset="100%" stop-color="#060f18" />
+                  </linearGradient>
+                </defs>
+                <rect width="220" height="100" fill="url(#t3)" />
+                <circle cx="152" cy="56" r="22" stroke="#5eead4" stroke-width="2.5" stroke-dasharray="16 10" fill="none" opacity="0.65" />
+                <circle cx="152" cy="56" r="12" stroke="#5eead4" stroke-width="2" stroke-dasharray="10 7" fill="none" opacity="0.8" />
+                <circle cx="52" cy="70" r="9" fill="#334155" stroke="#94a3b8" stroke-width="1.8" />
+                <circle cx="52" cy="70" r="3" fill="#ff5c67" />
+                <circle cx="96" cy="48" r="9" fill="#334155" stroke="#94a3b8" stroke-width="1.8" />
+                <circle cx="96" cy="48" r="3" fill="#ff5c67" />
+              </svg>
+              <span class="lock-badge">LOCKED</span>
+            </div>
+            <div class="level-meta">
+              <span class="diff hard">HARD</span>
+              <span class="status-tag" data-status="2">LOCKED</span>
+            </div>
             <strong>3. Cyclone Trench</strong>
             <small>9 Buoys · Lightning &amp; Whirlpools · 120s</small>
           </button>
@@ -161,7 +224,7 @@
 
         <div class="btn-row">
           <button id="btn-start-selected" class="primary-btn">LAUNCH SECTOR</button>
-          <button id="btn-back-levels" class="secondary-btn">BACK</button>
+          <button id="btn-back-levels" class="secondary-btn">RETURN TO MAIN MENU</button>
         </div>
       </div>
 

@@ -233,6 +233,13 @@
   ];
 
   // State
+  const STORAGE_KEY = 'monsoon_periscope_unlocked';
+  let unlockedLevel = 0;
+  try {
+    const saved = Number(localStorage.getItem(STORAGE_KEY));
+    if (!Number.isNaN(saved) && saved >= 0 && saved <= 2) unlockedLevel = saved;
+  } catch (_) {}
+
   let selectedLevel = 0;
   let currentLevelIndex = 0;
   let mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'lose'
@@ -387,6 +394,13 @@
 
     if (won) {
       sfxWin();
+      if (currentLevelIndex >= unlockedLevel && currentLevelIndex < 2) {
+        unlockedLevel = currentLevelIndex + 1;
+        try {
+          localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
+        } catch (_) {}
+        syncLevelCards();
+      }
       const timeBonus = Math.round(timeLeft * 10);
       const hullBonus = Math.round(player.hull * 5);
       score += timeBonus + hullBonus;
@@ -988,14 +1002,31 @@
     '3 · Cyclone Trench (Hard)'
   ];
 
+  function syncLevelCards() {
+    levelCards.forEach((card) => {
+      const idx = Number(card.dataset.level);
+      const isLocked = idx > unlockedLevel;
+      card.classList.toggle('locked', isLocked);
+      card.classList.toggle('selected', idx === selectedLevel);
+      const lockBadge = card.querySelector('.lock-badge');
+      const statusTag = card.querySelector('.status-tag');
+      if (lockBadge) lockBadge.classList.toggle('hidden', !isLocked);
+      if (statusTag) {
+        statusTag.textContent = isLocked ? 'LOCKED' : idx < unlockedLevel ? 'CLEARED' : 'UNLOCKED';
+      }
+    });
+  }
+
   levelCards.forEach((card) => {
     card.addEventListener('click', () => {
-      selectedLevel = Number(card.dataset.level);
-      levelCards.forEach((c) => c.classList.toggle('selected', c === card));
+      const idx = Number(card.dataset.level);
+      if (idx > unlockedLevel) return;
+      selectedLevel = idx;
+      syncLevelCards();
       menuSelectedLabel.textContent = levelNames[selectedLevel];
     });
   });
-  levelCards[0].classList.add('selected');
+  syncLevelCards();
 
   btnPlay.addEventListener('click', () => startLevel(selectedLevel));
   btnStartSelected.addEventListener('click', () => startLevel(selectedLevel));
