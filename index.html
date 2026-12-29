@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monsoon Periscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas" aria-label="Monsoon Periscope Game Canvas"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">1 · EASY</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">BUOYS</span>
+          <span id="hud-buoys" class="hud-value">0 / 5</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill hull-pill">
+          <span class="hud-label">HULL</span>
+          <div class="bar-track"><div id="hud-hull-bar" class="bar-fill hull"></div></div>
+          <span id="hud-hull" class="hud-value">100</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-time" class="hud-value">01:30</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">SFX</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause Game">II</button>
+      </div>
+    </header>
+
+    <!-- Bottom Controls Hint -->
+    <div id="controls-hint" class="controls-hint hidden">
+      <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+      <span><kbd>Mouse</kbd> Aim Periscope</span>
+      <span><kbd>Click</kbd> / <kbd>Space</kbd> Sonar Ping</span>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <section id="menu-screen" class="overlay">
+      <div class="panel">
+        <div class="badge">2D NAVAL ARCADE</div>
+        <h1 class="title">MONSOON<br /><span>PERISCOPE</span></h1>
+        <p class="subtitle">
+          Navigate flooded storm waters, scan floating weather buoys with your sonar,
+          and reach the Extraction Gate before your hull or battery gives out.
+        </p>
+
+        <div class="level-grid">
+          <button class="level-card" data-level="0">
+            <span class="diff easy">EASY</span>
+            <strong>1. Calm Backwaters</strong>
+            <small>5 Buoys · Light Drizzle · 90s</small>
+          </button>
+          <button class="level-card" data-level="1">
+            <span class="diff medium">MEDIUM</span>
+            <strong>2. Squall Channel</strong>
+            <small>7 Buoys · Cross-Current · 105s</small>
+          </button>
+          <button class="level-card" data-level="2">
+            <span class="diff hard">HARD</span>
+            <strong>3. Cyclone Trench</strong>
+            <small>9 Buoys · Lightning & Whirlpools · 120s</small>
+          </button>
+        </div>
+
+        <button id="btn-start" class="primary-btn">LAUNCH LEVEL 1</button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="pause-screen" class="overlay hidden">
+      <div class="panel compact">
+        <h2>PAUSED</h2>
+        <p class="subtitle">The monsoon holds its breath.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn">RESTART</button>
+          <button id="btn-menu-pause" class="secondary-btn">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result Overlay (Win / Lose) -->
+    <section id="result-screen" class="overlay hidden">
+      <div class="panel compact">
+        <div id="result-badge" class="badge">SECTOR CLEAR</div>
+        <h2 id="result-title">EXTRACTION COMPLETE</h2>
+        <p id="result-subtitle" class="subtitle">All buoys logged safely.</p>
+        <div class="stats-grid">
+          <div class="stat"><span>SCORE</span><strong id="res-score">0</strong></div>
+          <div class="stat"><span>HULL</span><strong id="res-hull">100%</strong></div>
+          <div class="stat"><span>TIME LEFT</span><strong id="res-time">00:00</strong></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next" class="primary-btn">NEXT LEVEL</button>
+          <button id="btn-retry" class="secondary-btn">RETRY</button>
+          <button id="btn-menu-result" class="secondary-btn">MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
