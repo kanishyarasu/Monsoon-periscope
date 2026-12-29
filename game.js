@@ -138,6 +138,9 @@
         { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
       ],
       whirlpools: [],
+      sentries: [
+        { speed: 68, r: 18, path: [{ x: 470, y: 210 }, { x: 640, y: 210 }] }
+      ],
       prisms: [
         { x: 390, y: 235, dir: 0 },
         { x: 755, y: 500, dir: 3 }
@@ -178,6 +181,10 @@
       ],
       whirlpools: [
         { x: 690, y: 245, r: 82, pull: 90 }
+      ],
+      sentries: [
+        { speed: 95, r: 19, path: [{ x: 380, y: 210 }, { x: 520, y: 210 }, { x: 520, y: 490 }] },
+        { speed: 105, r: 19, path: [{ x: 890, y: 200 }, { x: 1060, y: 360 }, { x: 890, y: 510 }] }
       ],
       prisms: [
         { x: 395, y: 470, dir: 0 },
@@ -227,6 +234,11 @@
         { x: 520, y: 575, r: 90, pull: 125 },
         { x: 875, y: 225, r: 86, pull: 120 }
       ],
+      sentries: [
+        { speed: 120, r: 20, path: [{ x: 350, y: 195 }, { x: 560, y: 195 }, { x: 560, y: 500 }] },
+        { speed: 130, r: 20, path: [{ x: 640, y: 220 }, { x: 830, y: 400 }, { x: 640, y: 580 }] },
+        { speed: 140, r: 20, path: [{ x: 960, y: 190 }, { x: 1110, y: 360 }, { x: 960, y: 560 }] }
+      ],
       prisms: [
         { x: 335, y: 325, dir: 0 },
         { x: 585, y: 465, dir: 3 },
@@ -268,6 +280,7 @@
   let player = null;
   let buoys = [];
   let mines = [];
+  let sentries = [];
   let prisms = [];
   let rain = [];
   let particles = [];
@@ -373,6 +386,18 @@
       angle: p.dir * (Math.PI / 2),
       targetAngle: p.dir * (Math.PI / 2),
       isSafe: true
+    }));
+
+    sentries = (level.sentries || []).map((s) => ({
+      path: s.path,
+      speed: s.speed,
+      r: s.r,
+      x: s.path[0].x,
+      y: s.path[0].y,
+      wpIndex: 1,
+      dir: 1,
+      angle: 0,
+      alert: false
     }));
     evaluatePrismPathways();
 
@@ -539,6 +564,19 @@
           const proj = vx * dx + vy * dy;
           const perp = Math.abs(vx * -dy + vy * dx);
           if (proj > 0 && proj < beamLen && perp < corridorHalfW + m.r) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+
+      if (!blocked) {
+        for (const s of sentries) {
+          const vx = s.x - p.x;
+          const vy = s.y - p.y;
+          const proj = vx * dx + vy * dy;
+          const perp = Math.abs(vx * -dy + vy * dx);
+          if (proj > 0 && proj < beamLen && perp < corridorHalfW + s.r) {
             blocked = true;
             break;
           }
@@ -775,6 +813,61 @@
       ctx.restore();
     }
 
+    // Enemy Sentries with Patrol Scanner & Proximity Warning
+    for (const s of sentries) {
+      // Scanner cone
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      const scanGrad = ctx.createRadialGradient(0, 0, 4, 55, 0, 110);
+      scanGrad.addColorStop(0, s.alert ? 'rgba(255, 92, 103, 0.35)' : 'rgba(251, 146, 60, 0.22)');
+      scanGrad.addColorStop(1, 'rgba(255, 92, 103, 0)');
+      ctx.fillStyle = scanGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 110, -0.32, 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Proximity warning ring
+      if (s.alert) {
+        const pulse = 1 + Math.sin(elapsed * 10) * 0.18;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (s.r + 12) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 92, 103, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff5c67';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', s.x, s.y - s.r - 12);
+      }
+
+      // Sentry drone body
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = s.alert ? '#ff5c67' : '#fb923c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.r + 4, 0);
+      ctx.lineTo(-s.r * 0.8, -s.r * 0.85);
+      ctx.lineTo(-s.r * 0.45, 0);
+      ctx.lineTo(-s.r * 0.8, s.r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = s.alert ? '#ff5c67' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Mines
     for (const mine of mines) {
       mine.x = mine.baseX + Math.sin(elapsed * mine.speed + mine.phase) * mine.ax;
@@ -835,6 +928,35 @@
       ) {
         finishLevel(true);
         return;
+      }
+    }
+
+    // Patrolling Enemy Sentries
+    for (const s of sentries) {
+      const target = s.path[s.wpIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        s.wpIndex += s.dir;
+        if (s.wpIndex >= s.path.length || s.wpIndex < 0) {
+          s.dir *= -1;
+          s.wpIndex += s.dir * 2;
+        }
+      } else {
+        s.angle = Math.atan2(dy, dx);
+        s.x += (dx / dist) * s.speed * dt;
+        s.y += (dy / dist) * s.speed * dt;
+      }
+
+      const pdx = player.x - s.x;
+      const pdy = player.y - s.y;
+      const pdist = Math.hypot(pdx, pdy);
+      s.alert = pdist < 175;
+      if (pdist < player.r + s.r) {
+        const nx = pdx / (pdist || 1);
+        const ny = pdy / (pdist || 1);
+        damagePlayer(28, nx * 260, ny * 260);
       }
     }
 
@@ -1105,6 +1227,61 @@
       ctx.restore();
     }
 
+    // Enemy Sentries with Patrol Scanner & Proximity Warning
+    for (const s of sentries) {
+      // Scanner cone
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      const scanGrad = ctx.createRadialGradient(0, 0, 4, 55, 0, 110);
+      scanGrad.addColorStop(0, s.alert ? 'rgba(255, 92, 103, 0.35)' : 'rgba(251, 146, 60, 0.22)');
+      scanGrad.addColorStop(1, 'rgba(255, 92, 103, 0)');
+      ctx.fillStyle = scanGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 110, -0.32, 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Proximity warning ring
+      if (s.alert) {
+        const pulse = 1 + Math.sin(elapsed * 10) * 0.18;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (s.r + 12) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 92, 103, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff5c67';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', s.x, s.y - s.r - 12);
+      }
+
+      // Sentry drone body
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = s.alert ? '#ff5c67' : '#fb923c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.r + 4, 0);
+      ctx.lineTo(-s.r * 0.8, -s.r * 0.85);
+      ctx.lineTo(-s.r * 0.45, 0);
+      ctx.lineTo(-s.r * 0.8, s.r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = s.alert ? '#ff5c67' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Mines
     for (const m of mines) {
       ctx.save();
@@ -1233,6 +1410,35 @@
       ctx.arc(12, -1, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Patrolling Enemy Sentries
+    for (const s of sentries) {
+      const target = s.path[s.wpIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        s.wpIndex += s.dir;
+        if (s.wpIndex >= s.path.length || s.wpIndex < 0) {
+          s.dir *= -1;
+          s.wpIndex += s.dir * 2;
+        }
+      } else {
+        s.angle = Math.atan2(dy, dx);
+        s.x += (dx / dist) * s.speed * dt;
+        s.y += (dy / dist) * s.speed * dt;
+      }
+
+      const pdx = player.x - s.x;
+      const pdy = player.y - s.y;
+      const pdist = Math.hypot(pdx, pdy);
+      s.alert = pdist < 175;
+      if (pdist < player.r + s.r) {
+        const nx = pdx / (pdist || 1);
+        const ny = pdy / (pdist || 1);
+        damagePlayer(28, nx * 260, ny * 260);
+      }
     }
 
     // Smooth 90-degree prism stalk rotation & live pathway detection
