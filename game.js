@@ -718,20 +718,78 @@
     ctx.rect(0, 0, WORLD_W, WORLD_H);
     ctx.clip();
 
-    // Stormy sky
+    // Stormy monsoon sky
     const skyGrad = ctx.createLinearGradient(0, 0, 0, SURFACE_Y);
-    skyGrad.addColorStop(0, '#091823');
-    skyGrad.addColorStop(1, '#1b3a4b');
+    skyGrad.addColorStop(0, '#132a33');
+    skyGrad.addColorStop(0.55, '#244b52');
+    skyGrad.addColorStop(1, '#3b6b63');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, WORLD_W, SURFACE_Y);
 
-    // Deep water background
+    // Distant misty hills
+    ctx.fillStyle = '#1f453e';
+    ctx.beginPath();
+    ctx.moveTo(0, SURFACE_Y);
+    ctx.quadraticCurveTo(180, 26, 380, 68);
+    ctx.quadraticCurveTo(600, 18, 860, 64);
+    ctx.quadraticCurveTo(1080, 22, 1280, 58);
+    ctx.lineTo(1280, SURFACE_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Terraced paddy fields along the hillside
+    const terraces = [
+      { y: 66, color: '#2b5e46', ridge: '#4f8c68' },
+      { y: 84, color: '#35704f', ridge: '#63a378' },
+      { y: 102, color: '#25523b', ridge: '#467d5b' }
+    ];
+    for (let t = 0; t < terraces.length; t++) {
+      const tr = terraces[t];
+      ctx.fillStyle = tr.color;
+      ctx.beginPath();
+      ctx.moveTo(0, SURFACE_Y);
+      for (let x = 0; x <= WORLD_W; x += 64) {
+        const wave = Math.sin(x * 0.008 + t * 1.3) * 5;
+        ctx.lineTo(x, tr.y + wave);
+      }
+      ctx.lineTo(WORLD_W, SURFACE_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Earthen bund / terrace ridge
+      ctx.strokeStyle = tr.ridge;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= WORLD_W; x += 64) {
+        const wave = Math.sin(x * 0.008 + t * 1.3) * 5;
+        if (x === 0) ctx.moveTo(x, tr.y + wave);
+        else ctx.lineTo(x, tr.y + wave);
+      }
+      ctx.stroke();
+    }
+
+    // Scenic timber & stone sluice gates on the paddy bank
+    const bankSluices = [290, 680, 1020];
+    for (const sxPos of bankSluices) {
+      ctx.fillStyle = '#3b2f26';
+      ctx.fillRect(sxPos - 14, SURFACE_Y - 34, 28, 34);
+      ctx.fillStyle = '#5c4938';
+      ctx.fillRect(sxPos - 18, SURFACE_Y - 38, 36, 6);
+      ctx.fillStyle = 'rgba(130, 225, 240, 0.45)';
+      ctx.fillRect(sxPos - 7, SURFACE_Y - 22, 14, 22);
+    }
+
+    // Deep water channel background
     const seaGrad = ctx.createLinearGradient(0, SURFACE_Y, 0, WORLD_H);
-    seaGrad.addColorStop(0, '#0b3948');
-    seaGrad.addColorStop(0.45, '#072432');
-    seaGrad.addColorStop(1, '#03121b');
+    seaGrad.addColorStop(0, '#0f4752');
+    seaGrad.addColorStop(0.45, '#092e39');
+    seaGrad.addColorStop(1, '#04161e');
     ctx.fillStyle = seaGrad;
     ctx.fillRect(0, SURFACE_Y, WORLD_W, WORLD_H - SURFACE_Y);
+
+    // Subtle submerged channel ledges for depth
+    ctx.fillStyle = 'rgba(20, 68, 72, 0.22)';
+    ctx.fillRect(0, WORLD_H - 42, WORLD_W, 42);
 
     // Subtle underwater light shafts
     ctx.save();
@@ -760,8 +818,8 @@
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Rain streaks
-    ctx.strokeStyle = 'rgba(185, 228, 245, 0.35)';
+    // Rain streaks + surface splashes
+    ctx.strokeStyle = 'rgba(200, 236, 245, 0.38)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (const drop of rain) {
@@ -769,6 +827,16 @@
       ctx.lineTo(drop.x - 4, drop.y + drop.len);
     }
     ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(180, 235, 245, 0.28)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const rx = ((i * 173 + elapsed * 120) % (WORLD_W - 40)) + 20;
+      const rw = 4 + ((elapsed * 18 + i * 3) % 8);
+      ctx.beginPath();
+      ctx.ellipse(rx, SURFACE_Y + 2, rw, 1.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Whirlpools
     for (const wp of level.whirlpools) {
@@ -785,30 +853,47 @@
       ctx.restore();
     }
 
-    // Extraction Gate
+    // Extraction Sluice Gate
     const allCollected = buoys.every((b) => b.collected);
     const g = level.gate;
     ctx.save();
-    ctx.fillStyle = allCollected ? 'rgba(74, 222, 128, 0.2)' : 'rgba(148, 163, 184, 0.1)';
-    ctx.strokeStyle = allCollected ? '#4ade80' : 'rgba(148, 163, 184, 0.4)';
+    ctx.fillStyle = allCollected ? 'rgba(74, 222, 128, 0.22)' : 'rgba(148, 163, 184, 0.12)';
+    ctx.strokeStyle = allCollected ? '#4ade80' : '#64748b';
     ctx.lineWidth = 3;
     ctx.fillRect(g.x, g.y, g.w, g.h);
     ctx.strokeRect(g.x, g.y, g.w, g.h);
+    // Sluice gate horizontal bars when locked
+    if (!allCollected) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 2;
+      for (let by = g.y + 22; by < g.y + g.h - 10; by += 24) {
+        ctx.beginPath();
+        ctx.moveTo(g.x + 6, by);
+        ctx.lineTo(g.x + g.w - 6, by);
+        ctx.stroke();
+      }
+    }
     ctx.fillStyle = allCollected ? '#4ade80' : '#94a3b8';
     ctx.font = 'bold 11px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(allCollected ? 'EXIT OPEN' : 'LOCKED', g.x + g.w / 2, g.y - 10);
+    ctx.fillText(allCollected ? 'SLUICE OPEN' : 'LOCKED', g.x + g.w / 2, g.y - 10);
     ctx.restore();
 
-    // Rocks
+    // Mossy hillside terrace rocks
     for (const r of level.rocks) {
-      ctx.fillStyle = '#0f2733';
-      ctx.strokeStyle = '#295163';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#143038';
+      ctx.strokeStyle = '#3b6e68';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.roundRect(r.x, r.y, r.w, r.h, 14);
       ctx.fill();
       ctx.stroke();
+
+      // Subtle moss highlight on top edge
+      ctx.fillStyle = 'rgba(94, 179, 126, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(r.x + 4, r.y + 3, r.w - 8, 8, 6);
+      ctx.fill();
     }
 
     // Mines
