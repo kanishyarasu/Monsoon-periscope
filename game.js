@@ -138,6 +138,10 @@
         { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
       ],
       whirlpools: [],
+      prisms: [
+        { x: 390, y: 235, dir: 0 },
+        { x: 755, y: 500, dir: 3 }
+      ],
       buoys: [
         { x: 255, y: 260 },
         { x: 495, y: 515 },
@@ -174,6 +178,11 @@
       ],
       whirlpools: [
         { x: 690, y: 245, r: 82, pull: 90 }
+      ],
+      prisms: [
+        { x: 395, y: 470, dir: 0 },
+        { x: 660, y: 315, dir: 1 },
+        { x: 920, y: 215, dir: 0 }
       ],
       buoys: [
         { x: 205, y: 500 },
@@ -218,6 +227,11 @@
         { x: 520, y: 575, r: 90, pull: 125 },
         { x: 875, y: 225, r: 86, pull: 120 }
       ],
+      prisms: [
+        { x: 335, y: 325, dir: 0 },
+        { x: 585, y: 465, dir: 3 },
+        { x: 830, y: 345, dir: 0 }
+      ],
       buoys: [
         { x: 165, y: 205 },
         { x: 175, y: 595 },
@@ -254,6 +268,7 @@
   let player = null;
   let buoys = [];
   let mines = [];
+  let prisms = [];
   let rain = [];
   let particles = [];
   let sonarWaves = [];
@@ -349,6 +364,14 @@
       ay: m.ay,
       speed: m.speed,
       phase: m.phase
+    }));
+
+    prisms = (level.prisms || []).map((p) => ({
+      x: p.x,
+      y: p.y,
+      dir: p.dir,
+      angle: p.dir * (Math.PI / 2),
+      targetAngle: p.dir * (Math.PI / 2)
     }));
 
     initRain(level);
@@ -480,6 +503,27 @@
       maxR: pingRange,
       alpha: 0.95
     });
+  }
+
+  function rotatePrism(prism) {
+    prism.dir = (prism.dir + 1) % 4;
+    prism.targetAngle += Math.PI / 2;
+    playTone(440, 0.12, 'triangle', 0.06, 660);
+    spawnParticles(prism.x, prism.y, '#5eead4', 8, 70);
+  }
+
+  function rotateNearestPrism() {
+    if (mode !== 'playing' || !player || prisms.length === 0) return;
+    let best = null;
+    let bestDist = 240;
+    for (const p of prisms) {
+      const d = Math.hypot(p.x - player.x, p.y - player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    if (best) rotatePrism(best);
   }
 
   function damagePlayer(amount, pushX = 0, pushY = 0) {
@@ -637,6 +681,47 @@
       }
     }
 
+    // Terrace Sluice Prism Stalks & Light Beams
+    for (const p of prisms) {
+      // Light beam illuminating safe pathway
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
+      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
+      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 290, -0.22, 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Prism stalk base & rotating crystal head
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#5eead4';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-6, -9);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Mines
     for (const mine of mines) {
       mine.x = mine.baseX + Math.sin(elapsed * mine.speed + mine.phase) * mine.ax;
@@ -698,6 +783,11 @@
         finishLevel(true);
         return;
       }
+    }
+
+    // Smooth 90-degree prism stalk rotation
+    for (const p of prisms) {
+      p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
 
     // Particles
@@ -912,6 +1002,47 @@
       ctx.fill();
     }
 
+    // Terrace Sluice Prism Stalks & Light Beams
+    for (const p of prisms) {
+      // Light beam illuminating safe pathway
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      const pGrad = ctx.createRadialGradient(8, 0, 4, 150, 0, 290);
+      pGrad.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
+      pGrad.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 290, -0.22, 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Prism stalk base & rotating crystal head
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#5eead4';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-6, -9);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Mines
     for (const m of mines) {
       ctx.save();
@@ -1042,6 +1173,11 @@
       ctx.restore();
     }
 
+    // Smooth 90-degree prism stalk rotation
+    for (const p of prisms) {
+      p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
+    }
+
     // Particles
     for (const p of particles) {
       ctx.save();
@@ -1086,6 +1222,7 @@
     }
     keys.add(e.code);
     if (e.code === 'Space') triggerSonarPing();
+    if (e.code === 'KeyR') rotateNearestPrism();
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   });
 
@@ -1106,6 +1243,15 @@
     mouse.x = pt.x;
     mouse.y = pt.y;
     mouse.active = true;
+
+    // Click directly on a prism stalk to rotate it 90 degrees
+    for (const p of prisms) {
+      if (Math.hypot(pt.x - p.x, pt.y - p.y) <= 28) {
+        rotatePrism(p);
+        return;
+      }
+    }
+
     triggerSonarPing();
   });
 
