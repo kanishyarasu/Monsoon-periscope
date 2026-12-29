@@ -43,6 +43,7 @@
   const btnBackInstructions = document.getElementById('btn-back-instructions');
   const btnBackSettings = document.getElementById('btn-back-settings');
 
+  const setMusic = document.getElementById('set-music');
   const setSfx = document.getElementById('set-sfx');
   const setShake = document.getElementById('set-shake');
   const setHints = document.getElementById('set-hints');
@@ -62,11 +63,16 @@
   const WORLD_H = 720;
   const SURFACE_Y = 122;
 
-  // Web Audio SFX & Settings
+  // Web Audio SFX & Monsoon Music
   let audioCtx = null;
   let muted = false;
+  let musicEnabled = true;
   let shakeEnabled = true;
   let hintsEnabled = true;
+  let musicGain = null;
+  let musicStarted = false;
+  let moveSfxTimer = 0;
+  let warnSfxTimer = 0;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -75,6 +81,45 @@
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => { });
+    }
+    if (audioCtx && !musicStarted) {
+      startMonsoonMusic();
+    }
+  }
+
+  function startMonsoonMusic() {
+    if (!audioCtx || musicStarted) return;
+    musicStarted = true;
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = musicEnabled && !muted ? 0.045 : 0;
+    musicGain.connect(audioCtx.destination);
+
+    // Filtered noise for soft monsoon rain ambience
+    const bufferSize = audioCtx.sampleRate * 2;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 520;
+
+    noise.connect(filter);
+    filter.connect(musicGain);
+    noise.start();
+  }
+
+  function syncMusicVolume() {
+    if (musicGain && audioCtx) {
+      musicGain.gain.setTargetAtTime(musicEnabled && !muted ? 0.045 : 0, audioCtx.currentTime, 0.1);
     }
   }
 
@@ -114,6 +159,16 @@
   function sfxLose() {
     playTone(260, 0.22, 'sawtooth', 0.08, 180);
     setTimeout(() => playTone(180, 0.32, 'sawtooth', 0.09, 90), 170);
+  }
+  function sfxMove() {
+    playTone(95, 0.1, 'sine', 0.025, 72);
+  }
+  function sfxEnemyWarn() {
+    playTone(880, 0.08, 'square', 0.035);
+    setTimeout(() => playTone(880, 0.08, 'square', 0.035), 110);
+  }
+  function sfxWaterWarn() {
+    playTone(210, 0.18, 'sine', 0.05, 130);
   }
 
   // Exactly 3 Playable Levels
@@ -742,6 +797,11 @@
     if (keys.has('ArrowDown') || keys.has('KeyS')) iy += 1;
 
     if (ix !== 0 || iy !== 0) {
+      moveSfxTimer -= dt;
+      if (moveSfxTimer <= 0) {
+        sfxMove();
+        moveSfxTimer = 0.28;
+      }
       const len = Math.hypot(ix, iy);
       ix /= len;
       iy /= len;
@@ -1001,11 +1061,14 @@
         player.y - player.r < ro.y + ro.h
       ) {
         player.vy += ro.flowSpeed * dt * 2.2;
+        sfxWaterWarn();
         damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
       }
     }
 
     // Patrolling Enemy Sentries
+    warnSfxTimer = Math.max(0, warnSfxTimer - dt);
+    let anyAlert = false;
     for (const s of sentries) {
       const target = s.path[s.wpIndex];
       const dx = target.x - s.x;
@@ -1027,11 +1090,16 @@
       const pdy = player.y - s.y;
       const pdist = Math.hypot(pdx, pdy);
       s.alert = pdist < 175;
+      if (s.alert) anyAlert = true;
       if (pdist < player.r + s.r) {
         const nx = pdx / (pdist || 1);
         const ny = pdy / (pdist || 1);
         damagePlayer(28, nx * 260, ny * 260);
       }
+    }
+    if (anyAlert && warnSfxTimer <= 0) {
+      sfxEnemyWarn();
+      warnSfxTimer = 1.1;
     }
 
     // Smooth 90-degree prism stalk rotation & live pathway detection
@@ -1536,11 +1604,14 @@
         player.y - player.r < ro.y + ro.h
       ) {
         player.vy += ro.flowSpeed * dt * 2.2;
+        sfxWaterWarn();
         damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
       }
     }
 
     // Patrolling Enemy Sentries
+    warnSfxTimer = Math.max(0, warnSfxTimer - dt);
+    let anyAlert = false;
     for (const s of sentries) {
       const target = s.path[s.wpIndex];
       const dx = target.x - s.x;
@@ -1562,11 +1633,16 @@
       const pdy = player.y - s.y;
       const pdist = Math.hypot(pdx, pdy);
       s.alert = pdist < 175;
+      if (s.alert) anyAlert = true;
       if (pdist < player.r + s.r) {
         const nx = pdx / (pdist || 1);
         const ny = pdy / (pdist || 1);
         damagePlayer(28, nx * 260, ny * 260);
       }
+    }
+    if (anyAlert && warnSfxTimer <= 0) {
+      sfxEnemyWarn();
+      warnSfxTimer = 1.1;
     }
 
     // Smooth 90-degree prism stalk rotation & live pathway detection
@@ -1727,10 +1803,12 @@
   btnBackLevels.addEventListener('click', () => showMenuPanel(menuMain));
   btnBackInstructions.addEventListener('click', () => showMenuPanel(menuMain));
   btnBackSettings.addEventListener('click', () => {
+    musicEnabled = setMusic.checked;
     muted = !setSfx.checked;
     shakeEnabled = setShake.checked;
     hintsEnabled = setHints.checked;
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
+    syncMusicVolume();
     showMenuPanel(menuMain);
   });
   btnPause.addEventListener('click', togglePause);
@@ -1749,6 +1827,7 @@
     muted = !muted;
     setSfx.checked = !muted;
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
+    syncMusicVolume();
   });
 
   // Boot
