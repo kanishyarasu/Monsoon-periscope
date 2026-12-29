@@ -138,6 +138,9 @@
         { x: 990, y: 290, r: 19, ax: 0, ay: 60, speed: 1.1, phase: 3.1 }
       ],
       whirlpools: [],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 46, h: 210, flowSpeed: 150, damage: 14 }
+      ],
       sentries: [
         { speed: 68, r: 18, path: [{ x: 470, y: 210 }, { x: 640, y: 210 }] }
       ],
@@ -181,6 +184,10 @@
       ],
       whirlpools: [
         { x: 690, y: 245, r: 82, pull: 90 }
+      ],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 54, h: 255, flowSpeed: 220, damage: 18 },
+        { x: 680, y: SURFACE_Y, w: 54, h: 270, flowSpeed: 240, damage: 18 }
       ],
       sentries: [
         { speed: 95, r: 19, path: [{ x: 380, y: 210 }, { x: 520, y: 210 }, { x: 520, y: 490 }] },
@@ -233,6 +240,11 @@
       whirlpools: [
         { x: 520, y: 575, r: 90, pull: 125 },
         { x: 875, y: 225, r: 86, pull: 120 }
+      ],
+      runoffs: [
+        { x: 290, y: SURFACE_Y, w: 62, h: 295, flowSpeed: 290, damage: 22 },
+        { x: 680, y: SURFACE_Y, w: 62, h: 310, flowSpeed: 310, damage: 22 },
+        { x: 1020, y: SURFACE_Y, w: 62, h: 290, flowSpeed: 300, damage: 22 }
       ],
       sentries: [
         { speed: 120, r: 20, path: [{ x: 350, y: 195 }, { x: 560, y: 195 }, { x: 560, y: 500 }] },
@@ -931,6 +943,19 @@
       }
     }
 
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      if (
+        player.x + player.r > ro.x - ro.w * 0.5 &&
+        player.x - player.r < ro.x + ro.w * 0.5 &&
+        player.y + player.r > ro.y &&
+        player.y - player.r < ro.y + ro.h
+      ) {
+        player.vy += ro.flowSpeed * dt * 2.2;
+        damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
+      }
+    }
+
     // Patrolling Enemy Sentries
     for (const s of sentries) {
       const target = s.path[s.wpIndex];
@@ -1118,6 +1143,29 @@
       ctx.beginPath();
       ctx.ellipse(rx, SURFACE_Y + 2, rw, 1.8, 0, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      const left = ro.x - ro.w * 0.5;
+      const roGrad = ctx.createLinearGradient(0, ro.y, 0, ro.y + ro.h);
+      roGrad.addColorStop(0, 'rgba(186, 242, 255, 0.55)');
+      roGrad.addColorStop(0.7, 'rgba(94, 214, 232, 0.28)');
+      roGrad.addColorStop(1, 'rgba(94, 214, 232, 0)');
+      ctx.fillStyle = roGrad;
+      ctx.fillRect(left, ro.y, ro.w, ro.h);
+
+      // Animated cascading whitewater streaks
+      ctx.strokeStyle = 'rgba(230, 250, 255, 0.55)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const sx = left + 8 + (i * (ro.w - 16)) / 3;
+        const offset = (elapsed * ro.flowSpeed + i * 45) % ro.h;
+        ctx.beginPath();
+        ctx.moveTo(sx, ro.y + offset);
+        ctx.lineTo(sx, Math.min(ro.y + ro.h, ro.y + offset + 24));
+        ctx.stroke();
+      }
     }
 
     // Whirlpools
@@ -1410,6 +1458,19 @@
       ctx.arc(12, -1, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Overflowing Monsoon Runoff Channels
+    for (const ro of level.runoffs || []) {
+      if (
+        player.x + player.r > ro.x - ro.w * 0.5 &&
+        player.x - player.r < ro.x + ro.w * 0.5 &&
+        player.y + player.r > ro.y &&
+        player.y - player.r < ro.y + ro.h
+      ) {
+        player.vy += ro.flowSpeed * dt * 2.2;
+        damagePlayer(ro.damage, (player.x < ro.x ? -1 : 1) * 110, 150);
+      }
     }
 
     // Patrolling Enemy Sentries
