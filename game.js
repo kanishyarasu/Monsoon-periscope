@@ -1747,6 +1747,10 @@
     keys.delete(e.code);
   });
 
+  window.addEventListener('blur', () => {
+    keys.clear();
+  });
+
   canvas.addEventListener('mousemove', (e) => {
     const pt = screenToWorld(e.clientX, e.clientY);
     mouse.x = pt.x;
