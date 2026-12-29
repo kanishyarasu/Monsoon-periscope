@@ -271,10 +271,16 @@
 
   // State
   const STORAGE_KEY = 'monsoon_periscope_unlocked';
+  const SCORES_KEY = 'monsoon_periscope_scores';
   let unlockedLevel = 0;
+  let levelScores = [0, 0, 0];
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
     if (!Number.isNaN(saved) && saved >= 0 && saved <= 2) unlockedLevel = saved;
+    const savedScores = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+    if (Array.isArray(savedScores) && savedScores.length === 3) {
+      levelScores = savedScores.map((n) => Number(n) || 0);
+    }
   } catch (_) { }
 
   let selectedLevel = 0;
@@ -400,7 +406,9 @@
       dir: p.dir,
       angle: p.dir * (Math.PI / 2),
       targetAngle: p.dir * (Math.PI / 2),
-      isSafe: true
+      isSafe: true,
+      scoredSafe: false,
+      crossedSafe: false
     }));
 
     sentries = (level.sentries || []).map((s) => ({
@@ -473,6 +481,12 @@
       const timeBonus = Math.round(timeLeft * 10);
       const hullBonus = Math.round(player.hull * 5);
       score += timeBonus + hullBonus;
+      if (score > levelScores[currentLevelIndex]) {
+        levelScores[currentLevelIndex] = score;
+        try {
+          localStorage.setItem(SCORES_KEY, JSON.stringify(levelScores));
+        } catch (_) {}
+      }
       resultBadge.textContent = 'SECTOR CLEAR';
       resultBadge.classList.remove('lose');
       resultTitle.textContent = currentLevelIndex === 2 ? 'MISSION COMPLETE' : 'EXTRACTION COMPLETE';
@@ -616,6 +630,10 @@
     prism.dir = (prism.dir + 1) % 4;
     prism.targetAngle += Math.PI / 2;
     evaluatePrismPathways();
+    if (prism.isSafe && !prism.scoredSafe) {
+      prism.scoredSafe = true;
+      score += 100;
+    }
     registerAction();
     playTone(prism.isSafe ? 520 : 310, 0.12, 'triangle', 0.06, prism.isSafe ? 740 : 220);
     spawnParticles(prism.x, prism.y, prism.isSafe ? '#4ade80' : '#ff5c67', 8, 70);
@@ -638,6 +656,7 @@
   function damagePlayer(amount, pushX = 0, pushY = 0) {
     if (player.invuln > 0 || mode !== 'playing') return;
     player.hull = Math.max(0, player.hull - amount);
+    score = Math.max(0, score - (amount >= 20 ? 75 : 50));
     player.invuln = 1.05;
     player.vx += pushX;
     player.vy += pushY;
@@ -1013,6 +1032,24 @@
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
     evaluatePrismPathways();
+
+    // Award points for crossing an identified safe pathway
+    for (const p of prisms) {
+      if (p.isSafe && !p.crossedSafe) {
+        const a = p.dir * (Math.PI / 2);
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const vx = player.x - p.x;
+        const vy = player.y - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        if (proj > 30 && proj < 270 && perp < 42) {
+          p.crossedSafe = true;
+          score += 150;
+          spawnParticles(player.x, player.y, '#4ade80', 10, 90);
+        }
+      }
+    }
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1530,6 +1567,24 @@
       p.angle += (p.targetAngle - p.angle) * Math.min(1, dt * 12);
     }
     evaluatePrismPathways();
+
+    // Award points for crossing an identified safe pathway
+    for (const p of prisms) {
+      if (p.isSafe && !p.crossedSafe) {
+        const a = p.dir * (Math.PI / 2);
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const vx = player.x - p.x;
+        const vy = player.y - p.y;
+        const proj = vx * dx + vy * dy;
+        const perp = Math.abs(vx * -dy + vy * dx);
+        if (proj > 30 && proj < 270 && perp < 42) {
+          p.crossedSafe = true;
+          score += 150;
+          spawnParticles(player.x, player.y, '#4ade80', 10, 90);
+        }
+      }
+    }
 
     // Particles
     for (const p of particles) {
