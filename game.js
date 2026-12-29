@@ -71,7 +71,7 @@
       if (AudioContextClass) audioCtx = new AudioContextClass();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().catch(() => { });
     }
   }
 
@@ -252,7 +252,7 @@
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
     if (!Number.isNaN(saved) && saved >= 0 && saved <= 2) unlockedLevel = saved;
-  } catch (_) {}
+  } catch (_) { }
 
   let selectedLevel = 0;
   let currentLevelIndex = 0;
@@ -425,7 +425,7 @@
         unlockedLevel = currentLevelIndex + 1;
         try {
           localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
-        } catch (_) {}
+        } catch (_) { }
         syncLevelCards();
       }
       const timeBonus = Math.round(timeLeft * 10);
@@ -1313,11 +1313,11 @@
     startLevel(nextIdx);
   });
 
-  btnMute.addEventListener('click', () => {
-    muted = !muted;
-    setSfx.checked = !muted;
-    btnMute.textContent = muted ? 'MUTE' : 'SFX';
-  });
+  // btnMute.addEventListener('click', () => {
+  //   muted = !muted;
+  //   setSfx.checked = !muted;
+  //   btnMute.textContent = muted ? 'MUTE' : 'SFX';
+  // });
 
   // Boot
   resize();
