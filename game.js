@@ -287,6 +287,8 @@
   let lightningAlpha = 0;
   let lightningCooldown = 4.5;
   let screenShake = 0;
+  let gravityDir = 0; // 0: Down, 1: Left, 2: Up, 3: Right
+  let actionCount = 0;
 
   let level = LEVELS[0];
   let player = null;
@@ -350,6 +352,8 @@
     lightningAlpha = 0;
     lightningCooldown = 3.5 + Math.random() * 4;
     screenShake = 0;
+    gravityDir = 0;
+    actionCount = 0;
     particles = [];
     sonarWaves = [];
 
@@ -530,10 +534,20 @@
     }
   }
 
+  function registerAction() {
+    actionCount += 1;
+    if (actionCount % 5 === 0) {
+      gravityDir = (gravityDir + 1) % 4;
+      playTone(330, 0.22, 'sine', 0.08, 495);
+      if (player) spawnParticles(player.x, player.y, '#a78bfa', 14, 110);
+    }
+  }
+
   function triggerSonarPing() {
     if (mode !== 'playing' || !player || player.pingCooldown > 0) return;
     player.pingCooldown = 0.65;
     sfxPing();
+    registerAction();
     const pingRange = player.periscopeExtended ? 325 : 255;
     sonarWaves.push({
       x: player.x,
@@ -603,6 +617,7 @@
     prism.dir = (prism.dir + 1) % 4;
     prism.targetAngle += Math.PI / 2;
     evaluatePrismPathways();
+    registerAction();
     playTone(prism.isSafe ? 520 : 310, 0.12, 'triangle', 0.06, prism.isSafe ? 740 : 220);
     spawnParticles(prism.x, prism.y, prism.isSafe ? '#4ade80' : '#ff5c67', 8, 70);
   }
@@ -730,8 +745,15 @@
     const speedMag = Math.hypot(player.vx, player.vy);
     player.propPhase += (4 + speedMag * 0.08) * dt;
 
-    // Monsoon current
-    player.vx += level.currentX * dt * 1.4;
+    // Monsoon current + 90-degree rotating gravity
+    const gravStrength = 75 + currentLevelIndex * 35;
+    const gravAngles = [Math.PI / 2, Math.PI, -Math.PI / 2, 0]; // Down, Left, Up, Right
+    const ga = gravAngles[gravityDir];
+    const gx = Math.cos(ga) * gravStrength;
+    const gy = Math.sin(ga) * gravStrength;
+
+    player.vx += (level.currentX * 1.4 + gx) * dt;
+    player.vy += gy * dt;
 
     // Whirlpool pull
     for (const wp of level.whirlpools) {
@@ -915,9 +937,11 @@
       if (sw.r >= sw.maxR) sonarWaves.splice(i, 1);
     }
 
-    // Buoys direct pickup
+    // Buoys direct pickup + gentle gravity drift
     for (const b of buoys) {
       if (b.collected) continue;
+      b.x = Math.max(b.r + 12, Math.min(WORLD_W - b.r - 12, b.x + Math.cos(ga) * 14 * dt));
+      b.baseY = Math.max(SURFACE_Y + b.r + 12, Math.min(WORLD_H - b.r - 12, b.baseY + Math.sin(ga) * 14 * dt));
       b.y = b.baseY + Math.sin(elapsed * 2.4 + b.phase) * 7;
       const dist = Math.hypot(player.x - b.x, player.y - b.y);
       if (dist < player.r + b.r + 6) {
@@ -1529,6 +1553,24 @@
     if (lightningAlpha > 0) {
       ctx.fillStyle = `rgba(220, 240, 255, ${lightningAlpha})`;
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
+    // Gravity rotation indicator
+    if (mode === 'playing') {
+      const arrows = ['↓', '←', '↑', '→'];
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 24, 30, 0.78)';
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(18, WORLD_H - 48, 152, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c4b5fd';
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`GRAVITY ${arrows[gravityDir]} (${actionCount % 5}/5)`, 94, WORLD_H - 28);
+      ctx.restore();
     }
 
     ctx.restore();
